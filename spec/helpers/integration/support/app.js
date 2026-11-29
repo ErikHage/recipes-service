@@ -10,6 +10,8 @@
  */
 const app = require('../../../../lib/app');
 const dependencies = require('../../../../lib/dependencies');
+// the http client captures what the app logs while it handles a request
+const logger = require('../../../../lib/helpers/logging');
 
 /**
  * The app's recipe cache, refreshed the way the running service refreshes it,
@@ -45,4 +47,5 @@ const createRecipeCacheClient = ({ beforeRefresh = () => {} } = {}) => ({
 module.exports = {
   app,
   createRecipeCacheClient,
+  logger,
 };

@@ -9,7 +9,6 @@ module.exports = [
       'spec/helpers/**',
       'spec/coverage/**',
       'bin/**',
-      'lib/helpers/logging.js',
     ],
   },
   js.configs.recommended,

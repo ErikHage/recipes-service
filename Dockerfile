@@ -47,6 +47,10 @@ RUN chown -R ${NODE}:${NODE} /srv
 
 ENV SERVICE_3000_NAME=recipes-service
 
+# Production logs only warnings and errors. Set LOG_LEVEL when you run the
+# container to change this
+ENV LOG_LEVEL=warn
+
 EXPOSE 3000
 
 USER ${NODE}

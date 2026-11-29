@@ -121,20 +121,20 @@ The service reads environment variables, either from the environment or from a `
 |--------------------|----------|---------|-------------|
 | `GITHUB_API_TOKEN` | Yes      | —       | GitHub token with read access to the recipes repo's contents. If it's missing, the service logs an error and exits at startup. |
 | `PORT`             | No       | `3000`  | The port the server listens on. |
+| `LOG_LEVEL`        | No       | `debug` | The lowest level that is logged: `error`, `warn`, `info`, `verbose`, `debug` or `silly`. The Docker image sets `warn`, so production logs only warnings and errors. Any other value stops the service at startup. |
 
 Example `.env`:
 
 ```sh
 GITHUB_API_TOKEN=<your-github-token>
 PORT=3000
+LOG_LEVEL=debug
 ```
 
 **Other settings** are set in code:
 
 - **Recipe source:** the GitHub owner and repo are `githubConfig.owner` and `githubConfig.recipesRepo` in `lib/helpers/constants.js`. Change them there to use a different repo.
-- **Logging** (winston, `lib/helpers/logging.js`):
-  - Debug and above go to the console.
-  - Info and above go to `./logs/rwb.log`, which rotates at 10 files of 10 MB each.
+- **Logging** (winston, `lib/helpers/logging.js`): every message at `LOG_LEVEL` or above goes to the console and to `./logs/rwb.log`. The file rotates at 10 files of 10 MB each. A handled client error (`4xx`) is logged as a warning, and any other handled error as an error.
 
 ## Running
 

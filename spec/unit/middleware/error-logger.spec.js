@@ -1,4 +1,7 @@
 const errorLogger = require('../../../lib/middleware/error-logger');
+const logger = require('../../../lib/helpers/logging');
+
+const META = { js: 'middleware/error-logger.js' };
 
 describe('Error Logger Middleware', () => {
   const req = {};
@@ -7,7 +10,8 @@ describe('Error Logger Middleware', () => {
 
   beforeEach(() => {
     next = sinon.stub();
-    sinon.stub(console, 'error');
+    sinon.stub(logger, 'error');
+    sinon.stub(logger, 'warn');
   });
 
   afterEach(() => {
@@ -21,8 +25,7 @@ describe('Error Logger Middleware', () => {
 
       errorLogger(err, req, res, next);
 
-      // eslint-disable-next-line no-console
-      expect(console.error).to.have.been.calledWith('{"errors":[]}');
+      expect(logger.error).to.have.been.calledWith('{"errors":[]}', META);
       expect(next).to.have.been.calledWith(err);
     });
   });
@@ -33,9 +36,33 @@ describe('Error Logger Middleware', () => {
 
       errorLogger(err, req, res, next);
 
-      // eslint-disable-next-line no-console
-      expect(console.error).to.have.been.calledWith('Error: some error');
+      expect(logger.error).to.have.been.calledWith('Error: some error', META);
       expect(next).to.have.been.calledWith(err);
+    });
+  });
+
+  describe('when the error is a client error', () => {
+    it('should log a warning, not an error', () => {
+      const err = new Error('not found');
+      err.status = 404;
+
+      errorLogger(err, req, res, next);
+
+      expect(logger.warn).to.have.been.calledWith('Error: not found', META);
+      expect(logger.error).to.not.have.been.called();
+      expect(next).to.have.been.calledWith(err);
+    });
+  });
+
+  describe('when the error is a server error', () => {
+    it('should log an error', () => {
+      const err = new Error('broken');
+      err.status = 503;
+
+      errorLogger(err, req, res, next);
+
+      expect(logger.error).to.have.been.calledWith('Error: broken', META);
+      expect(logger.warn).to.not.have.been.called();
     });
   });
 });

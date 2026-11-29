@@ -4,13 +4,13 @@ const http = require('http');
 
 const app = require('../lib/app');
 const dependencies = require('../lib/dependencies');
+const logger = require('../lib/helpers/logging');
 
 const onListening = (server, recipePrimer) => async () => {
   const addr = server.address();
   const bind = typeof addr === 'string' ? `pipe ${addr}` : `port ${addr.port}`;
 
-  // eslint-disable-next-line no-console
-  console.log(`Listening on ${bind}`);
+  logger.info(`Listening on ${bind}`);
 
   await recipePrimer.prime(true);
 };
@@ -25,13 +25,11 @@ const onError = (port) => (error) => {
   // handle specific listen errors with friendly messages
   switch (error.code) {
     case 'EACCES':
-      // eslint-disable-next-line no-console
-      console.error(`${bind} requires elevated privileges`);
+      logger.error(`${bind} requires elevated privileges`);
       process.exit(1);
       break;
     case 'EADDRINUSE':
-      // eslint-disable-next-line no-console
-      console.error(`${bind} is already in use`);
+      logger.error(`${bind} is already in use`);
       process.exit(1);
       break;
     default:
@@ -71,7 +69,7 @@ const initApp = async (recipePrimer) => {
     process.on('SIGTERM', shutDown);
     process.on('SIGINT', shutDown);
   } catch (err) {
-    console.log(err);
+    logger.error(err);
     process.exit(1);
   }
 };

@@ -1,6 +1,6 @@
 const request = require('supertest');
 
-const { app } = require('./app');
+const { app, logger } = require('./app');
 
 /**
  * The single seam between the integration suite and the service's HTTP API.
@@ -13,7 +13,7 @@ const { app } = require('./app');
  * Response shape: { status, headers, body, rawBody, method, path, serverLog },
  * where `body` is parsed JSON or undefined when the body was empty or not JSON,
  * `headers` is a plain object with lowercase names, and `serverLog` is what the
- * app wrote to console.error while handling the request.
+ * app logged as a warning or an error while it handled the request.
  */
 
 const BASE_PATH = '/api/recipes-service';
@@ -30,30 +30,34 @@ const parseBody = (rawBody) => {
 };
 
 /**
- * The error-logger middleware writes every handled error to console.error,
- * which in-process is the test run's own output. Captured here rather than
- * printed, so a passing 404 test stays quiet and a failing one can show it.
+ * The error-logger middleware logs every handled error as a warning or an
+ * error. init.js silences the logger, so the log is captured here: a passing
+ * 404 test stays quiet and a failing one can show it.
  */
-const capturingConsoleError = async (send) => {
-  const serverLog = [];
-  // eslint-disable-next-line no-console
-  const original = console.error;
+const CAPTURED_LEVELS = ['warn', 'error'];
 
-  // eslint-disable-next-line no-console
-  console.error = (...args) => serverLog.push(args.map((arg) => (
-    typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '));
+const capturingServerLog = async (send) => {
+  const serverLog = [];
+  const originals = {};
+
+  CAPTURED_LEVELS.forEach((level) => {
+    originals[level] = logger[level];
+    logger[level] = (...args) => serverLog.push(args.map((arg) => (
+      typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '));
+  });
 
   try {
     return { res: await send(), serverLog };
   } finally {
-    // eslint-disable-next-line no-console
-    console.error = original;
+    CAPTURED_LEVELS.forEach((level) => {
+      logger[level] = originals[level];
+    });
   }
 };
 
 const createHttpClient = () => {
   const send = async (method, path) => {
-    const { res, serverLog } = await capturingConsoleError(() => request(app)[method.toLowerCase()](`${BASE_PATH}${path}`)
+    const { res, serverLog } = await capturingServerLog(() => request(app)[method.toLowerCase()](`${BASE_PATH}${path}`)
       .set('accept', 'application/json'));
     const rawBody = res.text || '';
 
