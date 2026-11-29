@@ -1,8 +1,8 @@
 {
-  "statements": 0,
-  "branches": 0,
-  "functions": 0,
-  "lines": 0,
+  "statements": 97.58,
+  "branches": 89.42,
+  "functions": 95.58,
+  "lines": 97.8,
   "exclude": [
     "node_modules",
     "bin",
