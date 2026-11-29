@@ -2,7 +2,7 @@ const { createIntegrationDsl } = require('../helpers/integration/dsl/integration
 
 describe('the integration DSL', () => {
   const {
-    recipeCache, recipes, misuse, cleanup,
+    github, recipeCache, recipes, misuse, cleanup,
   } = createIntegrationDsl();
 
   afterEach(cleanup);
@@ -17,8 +17,15 @@ describe('the integration DSL', () => {
 
   it('rejects a step that takes no parameters when given one', async () => {
     await misuse.expectStepRejected(
-      () => recipes.checkUnknownRecipeIsNotFound('recipe: pancakes'),
+      () => github.checkEveryFileWasFetched('recipe: pancakes'),
       "unknown parameter: 'recipe'",
+    );
+  });
+
+  it('rejects an amount that is neither a number nor quoted', async () => {
+    await misuse.expectStepRejected(
+      () => github.hasRecipe('recipe: pancakes', 'ingredient: salt', 'amount: a pinch', 'unit:'),
+      'quote it to give a string',
     );
   });
 

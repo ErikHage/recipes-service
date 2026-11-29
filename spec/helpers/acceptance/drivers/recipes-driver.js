@@ -115,6 +115,75 @@ const recipeProblems = (recipe) => {
   return problems;
 };
 
+/** The units an amount may be converted to when it is scaled -- the rule the README states. */
+const CONVERSION_TARGETS = ['tablespoons', 'cups', 'pounds'];
+
+/** Scaling reads 0.33 as a third, so a scaled value may be off by this much per unit of scale. */
+const SNAP_TOLERANCE = 0.02;
+const ROUNDING_TOLERANCE = 0.01;
+
+const numberIn = (value) => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return null;
+};
+
+const isAbout = (actual, expected, scale) => Math.abs(actual - expected)
+  <= SNAP_TOLERANCE * scale + ROUNDING_TOLERANCE;
+
+/**
+ * Returns what is wrong with `scaled` as `saved` multiplied by `scale`, in
+ * words; empty when nothing is. Live data, so this checks the promises rather
+ * than exact amounts: only the yield and the quantities change, each value is
+ * multiplied, and a kind changes only to a unit amounts are converted to.
+ */
+const scaledProblems = (saved, scaled, scale) => {
+  const problems = recipeProblems(scaled);
+  const problem = (text) => problems.push(text);
+  const without = (recipe) => JSON.stringify({
+    ...recipe,
+    yield: { kind: recipe.yield && recipe.yield.kind },
+    ingredients: (recipe.ingredients || []).map(({ quantity, ...rest }) => rest),
+  });
+
+  if (problems.length > 0) {
+    return problems;
+  }
+
+  if (without(scaled) !== without(saved)) {
+    problem('something other than the yield value and the ingredient quantities changed');
+  }
+
+  const savedYield = numberIn(saved.yield.value);
+  if (savedYield !== null && !isAbout(scaled.yield.value, savedYield * scale, scale)) {
+    problem(`yield.value is ${scaled.yield.value}, expected about ${savedYield} x ${scale}`);
+  }
+
+  scaled.ingredients.forEach((ingredient, i) => {
+    const at = `ingredients[${i}] (${ingredient.name})`;
+    const before = saved.ingredients[i] && saved.ingredients[i].quantity;
+    const savedValue = before ? numberIn(before.value) : null;
+    const { kind, value } = ingredient.quantity;
+
+    if (savedValue === null) {
+      if (value !== before.value) problem(`${at}: value ${JSON.stringify(before.value)} should not change, but is ${JSON.stringify(value)}`);
+      if (kind !== before.kind) problem(`${at}: kind "${before.kind}" should not change, but is "${kind}"`);
+      return;
+    }
+
+    if (typeof value !== 'number') {
+      problem(`${at}: value is ${JSON.stringify(value)}, not a number`);
+    } else if (kind === before.kind && !isAbout(value, savedValue * scale, scale)) {
+      problem(`${at}: value is ${value} ${kind}, expected about ${savedValue} x ${scale}`);
+    }
+    if (kind !== before.kind && !CONVERSION_TARGETS.includes(kind)) {
+      problem(`${at}: kind changed from "${before.kind}" to "${kind}", which is not a unit amounts convert to`);
+    }
+  });
+
+  return problems;
+};
+
 const listProblems = (entries, problemsOf) => entries
   .map((entry, i) => ({ i, problems: problemsOf(entry) }))
   .filter(({ problems }) => problems.length > 0)
@@ -129,8 +198,9 @@ const createRecipesDriver = (client) => {
     return { response, entries: expectNonEmptyList(response, what) };
   };
 
-  const getRecipe = async (recipeId, what) => {
-    const response = await client.get(`/recipes/${encodeURIComponent(recipeId)}`);
+  const getRecipe = async (recipeId, what, scale) => {
+    const query = scale === undefined ? '' : `?scale=${encodeURIComponent(scale)}`;
+    const response = await client.get(`/recipes/${encodeURIComponent(recipeId)}${query}`);
 
     expectStatus(response, status.OK, what);
 
@@ -138,6 +208,81 @@ const createRecipesDriver = (client) => {
   };
 
   return {
+    /** At scale 1 the recipe comes back exactly as it does with no scale. */
+    async getAtScaleOneReturnsRecipeAsSaved(summary) {
+      const what = `fetching recipe "${summary.recipeName}" (${summary.recipeId}) at scale 1`;
+      const { recipe: saved } = await getRecipe(summary.recipeId, `${what}: without a scale`);
+      const { response, recipe } = await getRecipe(summary.recipeId, what, '1');
+
+      expectThat(
+        JSON.stringify(recipe) === JSON.stringify(saved),
+        `the same body as without a scale: ${JSON.stringify(saved)}`,
+        response,
+        what,
+      );
+    },
+
+    /** At `scale`, the recipe is the saved one with its yield and quantities multiplied. */
+    async getScaledReturnsScaledRecipe(summary, scale) {
+      const what = `fetching recipe "${summary.recipeName}" (${summary.recipeId}) at scale ${scale}`;
+      const { recipe: saved } = await getRecipe(summary.recipeId, `${what}: without a scale`);
+      const { response, recipe } = await getRecipe(summary.recipeId, what, String(scale));
+      const problems = scaledProblems(saved, recipe, scale);
+
+      expectThat(
+        problems.length === 0,
+        `the saved recipe, scaled; problems:\n    ${problems.join('\n    ')}`,
+        response,
+        what,
+      );
+    },
+
+    /** Fetches every listed recipe at `scale`; each must be scaled, as getScaledReturnsScaledRecipe checks. */
+    async everyListedRecipeScales(scale) {
+      const what = `fetching every listed recipe at scale ${scale}`;
+      const { response, entries } = await listRecipes(what);
+      const problems = [];
+
+      for (const summary of entries) {
+        const label = `${summary.filename} (${summary.recipeId})`;
+        const saved = await client.get(`/recipes/${encodeURIComponent(summary.recipeId)}`);
+        const scaled = await client.get(`/recipes/${encodeURIComponent(summary.recipeId)}?scale=${scale}`);
+
+        if (saved.status !== status.OK || scaled.status !== status.OK) {
+          problems.push(`${label}: status ${saved.status} without a scale, ${scaled.status} at scale ${scale}`);
+        } else {
+          const found = scaledProblems(saved.body || {}, scaled.body || {}, scale);
+          if (found.length > 0) problems.push(`${label}: ${found.join(', ')}`);
+        }
+      }
+
+      expectThat(
+        problems.length === 0,
+        `all ${entries.length} recipes scaled; problems:\n    ${problems.join('\n    ')}`,
+        response,
+        what,
+      );
+    },
+
+    /** Replies 400 with a JSON error body whose first entry names VALIDATION_ERROR. */
+    async getWithScaleIsRejectedAsBadRequest(summary, scale) {
+      const what = `fetching recipe "${summary.recipeName}" (${summary.recipeId}) at scale "${scale}"`;
+      const response = await client.get(`/recipes/${encodeURIComponent(summary.recipeId)}?scale=${encodeURIComponent(scale)}`);
+
+      expectStatus(response, status.BAD_REQUEST, what);
+      expectContentType(response, 'application/json', what);
+
+      const { errors } = expectObjectBody(response, what);
+      const [error] = Array.isArray(errors) ? errors : [];
+
+      expectThat(
+        error !== undefined && error.code === 'VALIDATION_ERROR' && error.status === status.BAD_REQUEST,
+        `an errors list whose first entry has code VALIDATION_ERROR and status ${status.BAD_REQUEST}`,
+        response,
+        what,
+      );
+    },
+
     /**
      * Returns the summary entry for the recipe called `named`, or the first
      * one listed when `named` is undefined. Asserts it is there.

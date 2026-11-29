@@ -1,6 +1,6 @@
 const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
-const { alias } = require('./params');
+const { alias, ingredients } = require('./params');
 const { aRecipe } = require('../support/github-mock');
 
 /**
@@ -11,8 +11,10 @@ const createGithubDsl = (world, github) => ({
   /**
    * `recipe` (the alias, also the filename: `tomato-soup` -> tomato-soup.json),
    * optional `named` (the recipeName inside the file; default: the alias,
-   * title-cased), `keywords` (comma-separated) and
-   * `nutrition: some | no-serving-size | none`.
+   * title-cased), `keywords` (comma-separated),
+   * `nutrition: some | no-serving-size | none`, `yield` (the number of
+   * servings; default 4) and `ingredient` blocks (see params.ingredients;
+   * default: 2 cups of flour and 2 whole eggs).
    */
   async hasRecipe(...args) {
     const params = parseDslArgs(args, {
@@ -20,6 +22,8 @@ const createGithubDsl = (world, github) => ({
       named: optional(),
       keywords: optional().multiple({ separator: ',' }),
       nutrition: optional().allowedValues('some', 'no-serving-size', 'none').withDefault('some'),
+      yield: optional().asNumber(),
+      ingredients: ingredients(),
     });
 
     world.nameRecipe(params.recipe, github.serves(aRecipe({
@@ -27,6 +31,8 @@ const createGithubDsl = (world, github) => ({
       ...(params.named === undefined ? {} : { named: params.named }),
       keywords: params.keywords,
       nutrition: params.nutrition,
+      ...(params.yield === undefined ? {} : { servings: params.yield }),
+      ...(params.ingredients.length === 0 ? {} : { ingredients: params.ingredients }),
     })));
   },
 

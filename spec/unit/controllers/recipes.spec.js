@@ -83,8 +83,41 @@ describe('Recipes Controller', () => {
       expect(res.status).to.have.been.calledWith(200);
       expect(res.send).to.have.been.calledWith(serializerResponse);
       expect(next).to.not.have.been.called();
-      expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId);
+      expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId, 1);
       expect(serializer.getRecipe.toResponse).to.have.been.calledWith(serviceResponse);
+    });
+
+    it('should pass the scale from the query to the service as a number', async () => {
+      sinon.stub(serializer.getRecipe, 'toResponse').returns({});
+      recipesServiceStub.getRecipe.resolves({});
+
+      req = {
+        params: { recipeId },
+        query: { scale: '3' },
+      };
+
+      await recipesControllerInstance.getRecipe(req, res, next);
+
+      expect(res.status).to.have.been.calledWith(200);
+      expect(next).to.not.have.been.called();
+      expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId, 3);
+    });
+
+    ['0', '4', '1.5', 'two', ''].forEach((scale) => {
+      it(`should pass a VALIDATION_ERROR to next for scale "${scale}"`, async () => {
+        req = {
+          params: { recipeId },
+          query: { scale },
+        };
+
+        await recipesControllerInstance.getRecipe(req, res, next);
+
+        expect(res.status).to.not.have.been.called();
+        expect(recipesServiceStub.getRecipe).to.not.have.been.called();
+        expect(next).to.have.been.calledOnce();
+        expect(next.firstCall.args[0].code).to.equal('VALIDATION_ERROR');
+        expect(next.firstCall.args[0].status).to.equal(400);
+      });
     });
 
     it('should pass errors to next', async () => {
@@ -101,7 +134,7 @@ describe('Recipes Controller', () => {
       expect(res.status).to.not.have.been.called();
       expect(res.send).to.not.have.been.called();
       expect(next).to.have.been.calledWith(SOMETHING_WENT_WRONG);
-      expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId);
+      expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId, 1);
     });
   });
 });

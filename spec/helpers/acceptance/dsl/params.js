@@ -11,7 +11,11 @@ const alias = () => required();
 /** Picks a particular recipe by its listed recipeName; omitted means the first one listed. */
 const named = () => optional();
 
+/** A scale that changes the recipe. A typo, or 1, fails at parse time. */
+const scale = () => required().asInteger().allowedValues(2, 3);
+
 module.exports = {
   alias,
   named,
+  scale,
 };

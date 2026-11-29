@@ -48,6 +48,33 @@ describe('Recipes Service', () => {
       });
     });
 
+    describe('when a scale is given', () => {
+      const cachedRecipe = () => ({
+        sha: recipeId,
+        recipeName: 'some-recipe-name',
+        yield: { kind: 'servings', value: 4 },
+        ingredients: [{ quantity: { kind: 'tablespoons', value: 2 }, name: 'butter' }],
+      });
+
+      it('should return the recipe scaled', async () => {
+        recipesCacheStub.getRecipe.returns(cachedRecipe());
+
+        const result = await serviceInstance.getRecipe(recipeId, 2);
+
+        expect(result.yield).to.deep.equal({ kind: 'servings', value: 8 });
+        expect(result.ingredients[0].quantity).to.deep.equal({ kind: 'cups', value: 0.25 });
+      });
+
+      it('should leave the cached recipe as it was', async () => {
+        const cached = cachedRecipe();
+        recipesCacheStub.getRecipe.returns(cached);
+
+        await serviceInstance.getRecipe(recipeId, 3);
+
+        expect(cached).to.deep.equal(cachedRecipe());
+      });
+    });
+
     describe('when the recipe is not cached', () => {
       it('should throw a RECIPE_NOT_FOUND error', async () => {
         recipesCacheStub.getRecipe.returns(undefined);

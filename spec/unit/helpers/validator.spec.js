@@ -14,6 +14,16 @@ describe('Validator', () => {
       it('should not throw', () => {
         expect(() => validator.validate({ name: 'some-name', extra: true }, schema)).to.not.throw();
       });
+
+      it('should return the object with unknown keys removed and defaults applied', () => {
+        const withDefault = joi.object({
+          name: joi.string().required(),
+          count: joi.number().default(1),
+        });
+
+        expect(validator.validate({ name: 'some-name', extra: true }, withDefault))
+          .to.deep.equal({ name: 'some-name', count: 1 });
+      });
     });
 
     describe('when the object is invalid', () => {

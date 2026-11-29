@@ -20,7 +20,7 @@ Base path: `/api/recipes-service`
 | Method | Path                  | Description                  |
 |--------|-----------------------|------------------------------|
 | GET    | `/recipes`            | Lists every recipe (summary) |
-| GET    | `/recipes/:recipeId`  | Gets one full recipe         |
+| GET    | `/recipes/:recipeId`  | Gets one full recipe, optionally scaled |
 
 ### `GET /recipes`
 
@@ -80,6 +80,29 @@ curl http://localhost:3000/api/recipes-service/recipes/3f9c2e...
 { "errors": [{ "status": 404, "code": "RECIPE_NOT_FOUND", "source": "recipes-service", "message": "Recipe not found" }] }
 ```
 
+#### Scaling a recipe
+
+Add `?scale=2` or `?scale=3` to get the recipe with its ingredients and yield multiplied.
+
+```sh
+curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
+```
+
+- **`scale` is `1`, `2` or `3`.** With no `scale`, or `scale=1`, the recipe comes back exactly as saved. Any other value returns `400` with `VALIDATION_ERROR` as the first entry in `errors`.
+- **Only the yield and the ingredient quantities change.** Nutrition stays per serving, and everything else comes back as saved.
+- **Each scaled value is a number.** A blank value (`""`) stays blank, and so does a value that isn't a number.
+- **Thirds are read as thirds.** A value within 0.02 of an eighth or a third is taken as that amount, so `0.33` × 3 is `1`. Scaled values are rounded to 2 decimal places.
+- **Some units move up to a larger unit** when the scaled amount is easy to measure there. A converted kind is always the plural (`cups`).
+
+  | From | To | When the amount in the new unit is |
+  |------|----|------------------------------------|
+  | teaspoons | tablespoons | at least 1, in steps of ½ |
+  | teaspoons, tablespoons, fluid ounces | cups | at least ¼, in steps of ¼ or ⅓ |
+  | ounces | pounds | at least 1, in steps of ¼ |
+
+  The largest unit that fits is used. For example, 2 tablespoons × 2 is `0.25 cups`, but 3 tablespoons × 2 stays `6 tablespoons`. Nothing converts up to pints, quarts or gallons, or into fluid ounces. Grams stay grams.
+- **Units are matched in any case, singular or plural** (`Tablespoon`, `cup`). Other kinds (`large`, `cloves`, `15 oz cans`, `""`) are multiplied and keep their kind. The yield's kind is never converted.
+
 Every error the API raises comes back as JSON in this `errors` shape. An unexpected failure returns `500` with a generic message, so internal details (e.g. from GitHub) aren't exposed. Paths outside the API still get Express's default HTML 404.
 
 ## Recipe file format
@@ -88,6 +111,7 @@ Each file in `my-recipes/json/` is named in kebab case (e.g. `tomato-soup.json`)
 
 - **Required:** `recipeName`, `prep`, `cook`, `yield`, `ingredients` and `steps`.
 - **Optional:** `keywords`, `nutrition` (and its `servingSize`) and an ingredient's `notes`.
+- **Ingredient kinds** are lowercase plurals. Use `fluid ounces` for a liquid measured by volume and `ounces` for weight, since scaling converts the two differently.
 
 ## Configuration
 

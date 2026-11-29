@@ -61,6 +61,38 @@ const asText = (summary) => JSON.stringify({
   filterMatchString: summary.filterMatchString,
 });
 
+/** `/recipes/<id>`, with `?scale=` when a scale is given. */
+const recipePath = (recipeId, scale) => `/recipes/${encodeURIComponent(recipeId)}${
+  scale === undefined ? '' : `?scale=${encodeURIComponent(scale)}`}`;
+
+const withScale = (what, scale) => (scale === undefined ? what : `${what} at scale "${scale}"`);
+
+/**
+ * The file's content as the service returns it, with the yield and each
+ * ingredient's quantity replaced by the scaled values the spec gave.
+ * Ingredients are matched by name; every one in the file needs a value.
+ */
+const expectedScaledRecipe = (recipe, scaled) => {
+  const scaledByName = new Map(scaled.ingredients.map((entry) => [entry.ingredient, entry]));
+  const unlisted = recipe.content.ingredients
+    .map((ingredient) => ingredient.name)
+    .filter((name) => !scaledByName.has(name));
+
+  if (unlisted.length > 0 || scaledByName.size !== recipe.content.ingredients.length) {
+    throw new Error(`give a scaled amount for each ingredient of ${recipe.filename}, and only those: `
+      + `it has ${recipe.content.ingredients.map((ingredient) => ingredient.name).join(', ')}`);
+  }
+
+  return {
+    ...expectedRecipe(recipe),
+    yield: { ...recipe.content.yield, value: scaled.servings },
+    ingredients: recipe.content.ingredients.map((ingredient) => {
+      const { amount, unit } = scaledByName.get(ingredient.name);
+      return { ...ingredient, quantity: { kind: unit, value: amount } };
+    }),
+  };
+};
+
 const createRecipesDriver = (client) => ({
   /** The list holds a summary of each of `recipes` and nothing else, in any order. */
   async listIsExactly(recipes) {
@@ -82,19 +114,56 @@ const createRecipesDriver = (client) => ({
     );
   },
 
-  /** Fetches `recipe` by id; it comes back as the file holds it. */
-  async getReturnsRecipe(recipe) {
-    const what = `fetching recipe ${recipe.filename} (${recipe.sha})`;
-    const response = await client.get(`/recipes/${encodeURIComponent(recipe.sha)}`);
+  /** Fetches `recipe` by id, at `scale` when given; it comes back as the file holds it. */
+  async getReturnsRecipe(recipe, scale) {
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
+    const response = await client.get(recipePath(recipe.sha, scale));
 
     expectStatus(response, status.OK, what);
     expectBodyToEqual(response, expectedRecipe(recipe), what);
   },
 
-  /** Replies 404 with a JSON error body naming RECIPE_NOT_FOUND. */
-  async getOfUnknownIdIsNotFound(recipeId) {
-    const what = `fetching unknown recipe "${recipeId}"`;
-    const response = await client.get(`/recipes/${encodeURIComponent(recipeId)}`);
+  /**
+   * Fetches `recipe` at `scale`; it comes back with `scaled.servings` as its
+   * yield and the `scaled.ingredients` amounts and units, and otherwise as
+   * the file holds it.
+   */
+  async getScaledReturnsRecipe(recipe, scale, scaled) {
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
+    const expected = expectedScaledRecipe(recipe, scaled);
+    const response = await client.get(recipePath(recipe.sha, scale));
+
+    expectStatus(response, status.OK, what);
+    expectBodyToEqual(response, expected, what);
+  },
+
+  /** Replies 400 with a JSON error body whose first entry names VALIDATION_ERROR. */
+  async getWithScaleIsRejectedAsBadRequest(recipe, scale) {
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
+    const response = await client.get(recipePath(recipe.sha, scale));
+
+    expectStatus(response, status.BAD_REQUEST, what);
+    expectContentType(response, 'application/json', what);
+
+    const [error] = (response.body && Array.isArray(response.body.errors)) ? response.body.errors : [];
+
+    expectThat(
+      error !== undefined
+        && error.status === status.BAD_REQUEST
+        && error.code === 'VALIDATION_ERROR'
+        && error.source === 'recipes-service'
+        && error.message === 'Error during validation',
+      `an errors list whose first entry has status ${status.BAD_REQUEST}, code VALIDATION_ERROR, `
+        + 'source recipes-service and message "Error during validation"',
+      response,
+      what,
+    );
+  },
+
+  /** Replies 404 with a JSON error body naming RECIPE_NOT_FOUND, at `scale` when given. */
+  async getOfUnknownIdIsNotFound(recipeId, scale) {
+    const what = withScale(`fetching unknown recipe "${recipeId}"`, scale);
+    const response = await client.get(recipePath(recipeId, scale));
 
     expectStatus(response, status.NOT_FOUND, what);
     expectContentType(response, 'application/json', what);

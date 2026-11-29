@@ -1,7 +1,7 @@
 const { randomBytes } = require('crypto');
-const { optional, parseDslArgs } = require('@feral-auth/ts-simple-dsl');
+const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
-const { alias, named } = require('./params');
+const { alias, named, scale } = require('./params');
 
 /**
  * Recipes, in words. Every step takes `"name: value"` strings, resolves the
@@ -63,6 +63,34 @@ const createRecipesDsl = (world, recipes) => ({
     parseDslArgs(args, {});
 
     await recipes.listSearchStringsMatchRecipes();
+  },
+
+  /** `recipe`. At scale 1 it comes back exactly as it does with no scale. */
+  async checkScaleOneReturnsRecipeAsSaved(...args) {
+    const params = parseDslArgs(args, { recipe: alias() });
+
+    await recipes.getAtScaleOneReturnsRecipeAsSaved(world.recipeNamed(params.recipe));
+  },
+
+  /** `recipe`, `scale: 2 | 3`. Its yield and quantities come back multiplied, and nothing else changes. */
+  async checkScaledRecipe(...args) {
+    const params = parseDslArgs(args, { recipe: alias(), scale: scale() });
+
+    await recipes.getScaledReturnsScaledRecipe(world.recipeNamed(params.recipe), params.scale);
+  },
+
+  /** `scale: 2 | 3`. Every listed recipe comes back scaled, as checkScaledRecipe checks. */
+  async checkEveryListedRecipeScales(...args) {
+    const params = parseDslArgs(args, { scale: scale() });
+
+    await recipes.everyListedRecipeScales(params.scale);
+  },
+
+  /** `recipe`, `scale` (sent as given). The request is rejected as invalid. */
+  async checkScaleIsRejected(...args) {
+    const params = parseDslArgs(args, { recipe: alias(), scale: required() });
+
+    await recipes.getWithScaleIsRejectedAsBadRequest(world.recipeNamed(params.recipe), params.scale);
   },
 
   /** Asks for an id no recipe has; nothing comes back. */

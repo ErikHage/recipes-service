@@ -35,10 +35,13 @@ const titleCase = (alias) => alias
  *
  * `named` is the recipeName inside the file (default: the alias, title-cased);
  * `nutrition: 'no-serving-size'` leaves the serving size out of the nutrition
- * block, and `nutrition: 'none'` leaves the whole block out.
+ * block, and `nutrition: 'none'` leaves the whole block out. `servings` is the
+ * yield. `ingredients` is a list of `{ ingredient, amount, unit }`, written
+ * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
  */
 const aRecipe = ({
-  alias, named = titleCase(alias), keywords = [], nutrition = 'some',
+  alias, named = titleCase(alias), keywords = [], nutrition = 'some', servings = 4,
+  ingredients,
 }) => ({
   filename: `${alias}.json`,
   sha: `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`,
@@ -46,11 +49,16 @@ const aRecipe = ({
     recipeName: named,
     prep: { kind: 'minutes', value: 10 },
     cook: { kind: 'minutes', value: 15 },
-    yield: { kind: 'servings', value: 4 },
-    ingredients: [
-      { quantity: { kind: 'cups', value: 2 }, name: 'flour', notes: 'sifted' },
-      { quantity: { kind: 'whole', value: 2 }, name: 'eggs' },
-    ],
+    yield: { kind: 'servings', value: servings },
+    ingredients: ingredients === undefined
+      ? [
+        { quantity: { kind: 'cups', value: 2 }, name: 'flour', notes: 'sifted' },
+        { quantity: { kind: 'whole', value: 2 }, name: 'eggs' },
+      ]
+      : ingredients.map(({ ingredient, amount, unit }) => ({
+        quantity: { kind: unit, value: amount },
+        name: ingredient,
+      })),
     steps: [
       { id: 1, text: 'Mix everything' },
       { id: 2, text: 'Cook it' },
