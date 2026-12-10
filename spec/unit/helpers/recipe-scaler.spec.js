@@ -21,7 +21,7 @@ describe('Recipe Scaler', () => {
   describe('#scaleRecipe', () => {
     describe('at scale 1', () => {
       it('should return the recipe as saved', () => {
-        const recipe = aRecipe([['0.5', 'cups'], [4, 'tablespoons'], ['', '']]);
+        const recipe = aRecipe([['0.5', 'cups'], ['1/2', 'cups'], [4, 'tablespoons'], ['', '']]);
 
         expect(scaleRecipe(recipe, 1)).to.equal(recipe);
       });
@@ -167,6 +167,69 @@ describe('Recipe Scaler', () => {
       });
     });
 
+    describe('when reading fractions', () => {
+      it('should read a simple fraction', () => {
+        expect(scaled('1/2', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 1 });
+        expect(scaled('3/4', 'cups', 3)).to.deep.equal({ kind: 'cups', value: 2.25 });
+      });
+
+      it('should read an improper fraction', () => {
+        expect(scaled('3/2', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 3 });
+      });
+
+      it('should read a fraction of nothing as zero', () => {
+        expect(scaled('0/4', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 0 });
+      });
+
+      it('should read a whole number and a fraction', () => {
+        expect(scaled('1 1/2', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 3 });
+      });
+
+      it('should allow more than one space between the whole number and the fraction', () => {
+        expect(scaled('1   1/2', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 3 });
+      });
+
+      it('should allow spaces before and after a fraction', () => {
+        expect(scaled(' 1/2 ', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 1 });
+        expect(scaled('  2 1/4  ', 'cups', 2)).to.deep.equal({ kind: 'cups', value: 4.5 });
+      });
+
+      it('should snap a fraction to a third before multiplying it', () => {
+        expect(scaled('1/3', 'cups', 3)).to.deep.equal({ kind: 'cups', value: 1 });
+        expect(scaled('1 2/3', 'cups', 3)).to.deep.equal({ kind: 'cups', value: 5 });
+      });
+
+      it('should convert a scaled fraction to a larger unit', () => {
+        expect(scaled('1/2', 'tablespoons', 2)).to.deep.equal({ kind: 'tablespoons', value: 1 });
+        expect(scaled('1/3', 'teaspoons', 3)).to.deep.equal({ kind: 'teaspoons', value: 1 });
+        expect(scaled('1 1/2', 'teaspoons', 2)).to.deep.equal({ kind: 'tablespoons', value: 1 });
+      });
+
+      [
+        ['a zero denominator', '1/0'],
+        ['a zero denominator after a whole number', '1 1/0'],
+        ['a negative fraction', '-1/2'],
+        ['a negative whole number and a fraction', '-1 1/2'],
+        ['a fraction with a plus sign', '+1/2'],
+        ['a fraction followed by text', '1/2 cup'],
+        ['text followed by a fraction', 'about 1/2'],
+        ['spaces around the slash', '1 / 2'],
+        ['a decimal in the fraction', '1.5/2'],
+        ['a hyphen between the whole number and the fraction', '1-1/2'],
+        ['an improper fraction after a whole number', '1 3/2'],
+        ['a fraction of zero after a whole number', '1 0/2'],
+        ['two slashes', '1/2/3'],
+        ['a slash with no numerator', '/2'],
+        ['a slash with no denominator', '1/'],
+        ['a vulgar fraction character', '½'],
+        ['a whole number and a vulgar fraction character', '1½'],
+      ].forEach(([description, value]) => {
+        it(`should leave ${description} (${JSON.stringify(value)}) as it is`, () => {
+          expect(scaled(value, 'cups', 2)).to.deep.equal({ kind: 'cups', value });
+        });
+      });
+    });
+
     describe('when scaling the yield', () => {
       it('should multiply the yield and keep its kind', () => {
         const result = scaleRecipe(aRecipe([], { kind: 'servings', value: 4 }), 3);
@@ -184,6 +247,18 @@ describe('Recipe Scaler', () => {
         const result = scaleRecipe(aRecipe([], { kind: 'cup', value: 0.67 }), 3);
 
         expect(result.yield).to.deep.equal({ kind: 'cup', value: 2 });
+      });
+
+      it('should read a fraction yield', () => {
+        const result = scaleRecipe(aRecipe([], { kind: 'loaves', value: '1 1/2' }), 2);
+
+        expect(result.yield).to.deep.equal({ kind: 'loaves', value: 3 });
+      });
+
+      it('should snap a fraction yield to a third', () => {
+        const result = scaleRecipe(aRecipe([], { kind: 'cups', value: '2/3' }), 3);
+
+        expect(result.yield).to.deep.equal({ kind: 'cups', value: 2 });
       });
 
       it('should leave a yield that cannot be scaled as it is', () => {

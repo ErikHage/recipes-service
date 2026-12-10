@@ -122,10 +122,31 @@ const CONVERSION_TARGETS = ['tablespoons', 'cups', 'pounds'];
 const SNAP_TOLERANCE = 0.02;
 const ROUNDING_TOLERANCE = 0.01;
 
+/**
+ * The amount in a saved value, or null when the README says it is not scaled.
+ * A number, a numeric string, or a fraction string, as the README states it:
+ * `"1/2"` (no spaces around the slash, denominator not 0) or `"1 1/2"` (a
+ * whole number, spaces, then a fraction less than 1, numerator not 0).
+ * Restated here, not imported, so a change to the rule breaks a test.
+ */
 const numberIn = (value) => {
   if (typeof value === 'number') return value;
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
-  return null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+
+  const text = value.trim();
+  const simple = /^(\d+)\/(\d+)$/.exec(text);
+  if (simple) {
+    const [numerator, denominator] = [Number(simple[1]), Number(simple[2])];
+    return denominator === 0 ? null : numerator / denominator;
+  }
+  const mixed = /^(\d+) +(\d+)\/(\d+)$/.exec(text);
+  if (mixed) {
+    const [whole, numerator, denominator] = [Number(mixed[1]), Number(mixed[2]), Number(mixed[3])];
+    return numerator === 0 || numerator >= denominator ? null : whole + numerator / denominator;
+  }
+  if (text.includes('/')) return null;
+
+  return Number.isFinite(Number(text)) ? Number(text) : null;
 };
 
 const isAbout = (actual, expected, scale) => Math.abs(actual - expected)

@@ -91,6 +91,7 @@ curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
 - **`scale` is `1`, `2` or `3`.** With no `scale`, or `scale=1`, the recipe comes back exactly as saved. Any other value returns `400` with `VALIDATION_ERROR` as the first entry in `errors`.
 - **Only the yield and the ingredient quantities change.** Nutrition stays per serving, and everything else comes back as saved.
 - **Each scaled value is a number.** A blank value (`""`) stays blank, and so does a value that isn't a number.
+- **Fractions are read.** A value can be a simple fraction (`"1/2"`, `"3/2"`) or a whole number and a fraction with one or more spaces between them (`"1 1/2"`). Spaces before and after the value are allowed. In the second form, the fraction must be less than 1 and not 0. Any other text stays as it is at every scale. That includes `"1/0"`, `"-1/2"`, `"1 / 2"`, `"1-1/2"`, `"1/2 cup"` and vulgar fraction characters (`"½"`). At scale 1 a fraction comes back as the saved string.
 - **Thirds are read as thirds.** A value within 0.02 of an eighth or a third is taken as that amount, so `0.33` × 3 is `1`. Scaled values are rounded to 2 decimal places.
 - **Some units move up to a larger unit** when the scaled amount is easy to measure there. A converted kind is always the plural (`cups`).
 
