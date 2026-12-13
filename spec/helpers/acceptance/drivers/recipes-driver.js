@@ -9,9 +9,9 @@ const {
 const { status } = require('../support/status-codes');
 
 /**
- * GET /recipes and GET /recipes/:recipeId.
+ * GET /recipes, GET /recipes/:recipeId and POST /recipes/validate.
  *
- * Every status code, header and field name the suite knows about these two
+ * Every status code, header and field name the suite knows about these
  * endpoints lives here. Methods take plain values -- a recipe summary as the
  * list returned it, an id, an origin -- and either assert or return data.
  *
@@ -430,6 +430,55 @@ const createRecipesDriver = (client) => {
     },
 
     /** Replies 404 with a JSON error body naming RECIPE_NOT_FOUND. */
+    /**
+     * POSTs `draft` to /recipes/validate. It replies 200 with `expected.valid`,
+     * and problems that are exactly `expected.problems` (`<severity> <rule> <path>`
+     * each, in order), each with a message.
+     */
+    async validateReports(draft, expected) {
+      const what = `validating a draft named "${draft.recipeName}"`;
+      const response = await client.post('/recipes/validate', draft);
+
+      expectStatus(response, status.OK, what);
+      expectContentType(response, 'application/json', what);
+
+      const body = expectObjectBody(response, what);
+      const problems = Array.isArray(body.problems) ? body.problems : [];
+
+      expectThat(body.valid === expected.valid, `valid: ${expected.valid}`, response, what);
+      expectThat(
+        problems.every((problem) => typeof problem.message === 'string' && problem.message.length > 0),
+        'a message on every problem',
+        response,
+        what,
+      );
+      expectThat(
+        JSON.stringify(problems.map((problem) => `${problem.severity} ${problem.rule} ${problem.path}`))
+          === JSON.stringify(expected.problems),
+        `exactly these problems, in order: ${JSON.stringify(expected.problems)}`,
+        response,
+        what,
+      );
+    },
+
+    /** POSTs `body` (JSON text) to /recipes/validate. It replies 400 with a JSON errors list. */
+    async validateOfNonObjectIsRejectedAsBadRequest(body) {
+      const what = `validating a body of ${body}`;
+      const response = await client.post('/recipes/validate', body);
+
+      expectStatus(response, status.BAD_REQUEST, what);
+      expectContentType(response, 'application/json', what);
+
+      const errors = expectObjectBody(response, what).errors;
+
+      expectThat(
+        Array.isArray(errors) && errors[0].status === status.BAD_REQUEST,
+        `an errors list whose first entry has status ${status.BAD_REQUEST}`,
+        response,
+        what,
+      );
+    },
+
     async getOfUnknownIdIsNotFound(recipeId) {
       const what = `fetching unknown recipe "${recipeId}"`;
       const response = await client.get(`/recipes/${encodeURIComponent(recipeId)}`);

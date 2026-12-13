@@ -17,6 +17,7 @@ describe('Recipes Controller', () => {
     recipesServiceStub = {
       getRecipes: sinon.stub(),
       getRecipe: sinon.stub(),
+      validateRecipe: sinon.stub(),
     };
     res = {
       status: sinon.stub().returnsThis(),
@@ -135,6 +136,51 @@ describe('Recipes Controller', () => {
       expect(res.send).to.not.have.been.called();
       expect(next).to.have.been.calledWith(SOMETHING_WENT_WRONG);
       expect(recipesServiceStub.getRecipe).to.have.been.calledWith(recipeId, 1);
+    });
+  });
+
+  describe('#validateRecipe', () => {
+    it('should check the recipe in the body and send the problems', async () => {
+      const recipe = { recipeName: 'Some Recipe' };
+      const problems = [];
+      const serializerResponse = {};
+
+      sinon.stub(serializer.validateRecipe, 'toResponse').returns(serializerResponse);
+      recipesServiceStub.validateRecipe.resolves(problems);
+
+      req = { body: recipe };
+
+      await recipesControllerInstance.validateRecipe(req, res, next);
+
+      expect(res.status).to.have.been.calledWith(200);
+      expect(res.send).to.have.been.calledWith(serializerResponse);
+      expect(next).to.not.have.been.called();
+      expect(recipesServiceStub.validateRecipe).to.have.been.calledWith(recipe);
+      expect(serializer.validateRecipe.toResponse).to.have.been.calledWith(problems);
+    });
+
+    [undefined, [], 'text', 7].forEach((body) => {
+      it(`should pass a VALIDATION_ERROR to next for a body of ${JSON.stringify(body)}`, async () => {
+        req = { body };
+
+        await recipesControllerInstance.validateRecipe(req, res, next);
+
+        expect(res.status).to.not.have.been.called();
+        expect(recipesServiceStub.validateRecipe).to.not.have.been.called();
+        expect(next.firstCall.args[0].code).to.equal('VALIDATION_ERROR');
+        expect(next.firstCall.args[0].status).to.equal(400);
+      });
+    });
+
+    it('should pass errors to next', async () => {
+      recipesServiceStub.validateRecipe.rejects(SOMETHING_WENT_WRONG);
+
+      req = { body: {} };
+
+      await recipesControllerInstance.validateRecipe(req, res, next);
+
+      expect(res.status).to.not.have.been.called();
+      expect(next).to.have.been.calledWith(SOMETHING_WENT_WRONG);
     });
   });
 });

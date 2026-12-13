@@ -15,6 +15,7 @@ describe('Recipes Service', () => {
     recipesCacheStub = {
       getRecipe: sinon.stub(),
       getRecipesMetadata: sinon.stub(),
+      getRecipeFiles: sinon.stub(),
     };
     sinon.stub(logger, 'error');
 
@@ -23,6 +24,23 @@ describe('Recipes Service', () => {
 
   afterEach(() => {
     sinon.restore();
+  });
+
+  describe('#validateRecipe', () => {
+    it('should check the recipe against the recipes in the cache', async () => {
+      const uuid = '3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b';
+      recipesCacheStub.getRecipeFiles.returns([{ filename: 'some-recipe.json', recipeId: uuid }]);
+
+      const problems = await serviceInstance.validateRecipe({ recipeId: uuid, recipeName: 'Other Recipe' });
+
+      expect(problems).to.deep.include({
+        path: 'recipeId',
+        rule: 'recipeId',
+        message: 'The recipe in some-recipe.json uses this id. Use a new UUID.',
+        severity: 'error',
+      });
+      expect(recipesCacheStub.getRecipeFiles).to.have.been.called();
+    });
   });
 
   describe('#getRecipes', () => {

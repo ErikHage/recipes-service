@@ -56,9 +56,13 @@ const capturingServerLog = async (send) => {
 };
 
 const createHttpClient = () => {
-  const send = async (method, path) => {
-    const { res, serverLog } = await capturingServerLog(() => request(app)[method.toLowerCase()](`${BASE_PATH}${path}`)
-      .set('accept', 'application/json'));
+  const send = async (method, path, body) => {
+    const { res, serverLog } = await capturingServerLog(() => {
+      const req = request(app)[method.toLowerCase()](`${BASE_PATH}${path}`)
+        .set('accept', 'application/json');
+
+      return body === undefined ? req : req.set('content-type', 'application/json').send(body);
+    });
     const rawBody = res.text || '';
 
     return {
@@ -74,6 +78,8 @@ const createHttpClient = () => {
 
   return {
     get: (path) => send('GET', path),
+    /** `body` is sent as JSON text: an object is serialized, a string is sent as it is. */
+    post: (path, body) => send('POST', path, typeof body === 'string' ? body : JSON.stringify(body)),
   };
 };
 

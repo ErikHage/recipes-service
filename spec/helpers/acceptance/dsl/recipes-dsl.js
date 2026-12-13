@@ -2,6 +2,7 @@ const { randomBytes } = require('crypto');
 const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
 const { alias, named, scale } = require('./params');
+const { FLAWS, aDraft } = require('../support/drafts');
 
 /**
  * Recipes, in words. Every step takes `"name: value"` strings, resolves the
@@ -98,6 +99,39 @@ const createRecipesDsl = (world, recipes) => ({
     parseDslArgs(args, {});
 
     await recipes.getOfUnknownIdIsNotFound(`acc-no-such-recipe-${randomBytes(3).toString('hex')}`);
+  },
+
+  /**
+   * Sends a draft recipe to be checked. Optional `named like` (a recipe alias:
+   * the draft takes that listed recipe's name, so it would replace its file;
+   * default: a name no recipe has), optional `flaw` (one way to break a rule;
+   * default: none), `expect: valid | invalid`, and optional `problems`: each
+   * `<severity> <rule> <path>`, comma-separated, which must be exactly the
+   * problems reported.
+   */
+  async checkDraft(...args) {
+    const params = parseDslArgs(args, {
+      'named like': optional(),
+      flaw: optional().allowedValues(...Object.keys(FLAWS)).withDefault('none'),
+      expect: required().allowedValues('valid', 'invalid'),
+      problems: optional().multiple({ separator: ',' }),
+    });
+    const like = params['named like'];
+
+    await recipes.validateReports(aDraft({
+      flaw: params.flaw,
+      ...(like === undefined ? {} : { named: world.recipeNamed(like).recipeName }),
+    }), {
+      valid: params.expect === 'valid',
+      problems: params.problems.map((problem) => problem.trim()),
+    });
+  },
+
+  /** `body`: JSON text that is not an object, such as `[]`. It is rejected as a bad request. */
+  async checkNonObjectDraftIsRejected(...args) {
+    const params = parseDslArgs(args, { body: required() });
+
+    await recipes.validateOfNonObjectIsRejectedAsBadRequest(params.body);
   },
 });
 

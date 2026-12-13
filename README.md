@@ -21,6 +21,7 @@ Base path: `/api/recipes-service`
 |--------|-----------------------|------------------------------|
 | GET    | `/recipes`            | Lists every recipe (summary) |
 | GET    | `/recipes/:recipeId`  | Gets one full recipe, optionally scaled |
+| POST   | `/recipes/validate`   | Checks a recipe against the recipe standards |
 
 ### `GET /recipes`
 
@@ -103,6 +104,41 @@ curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
 
   The largest unit that fits is used. For example, 2 tablespoons × 2 is `0.25 cups`, but 3 tablespoons × 2 stays `6 tablespoons`. Nothing converts up to pints, quarts or gallons, or into fluid ounces. Grams stay grams.
 - **Units are matched in any case, singular or plural** (`Tablespoon`, `cup`). Other kinds (`large`, `cloves`, `15 oz cans`, `""`) are multiplied and keep their kind. The yield's kind is never converted.
+
+### `POST /recipes/validate`
+
+Checks a recipe against the rules in [my-recipes' `STANDARDS.md`](https://github.com/ErikHage/my-recipes/blob/master/STANDARDS.md), and against the recipes in the cache. The body is the recipe JSON, as it would be saved. The service saves nothing.
+
+```sh
+curl -X POST -H 'content-type: application/json' -d @crispy-oven-fries.json \
+  http://localhost:3000/api/recipes-service/recipes/validate
+```
+
+`200 OK`, for any JSON object, whatever its problems:
+
+```json
+{
+  "valid": false,
+  "problems": [
+    {
+      "path": "ingredients[0].quantity.value",
+      "rule": "ingredients.quantity.value",
+      "message": "Use a number of 0 or more, e.g. 0.5, not text.",
+      "severity": "error"
+    }
+  ]
+}
+```
+
+- **`valid`** is `true` when there is no error. Warnings do not make a recipe invalid.
+- **`path`** names the field, e.g. `steps[2].text`. It is `""` for the whole recipe.
+- **`rule`** is named after the `STANDARDS.md` heading the rule comes from.
+- **`severity`:**
+  - `error` for a rule that can be checked exactly: the keys and their order, types, a lowercase v4 `recipeId`, `minutes` or `hours`, steps numbered from 1, all six nutrition values, and an abbreviated unit.
+  - `warning` for a rule that needs a guess: plural kinds, title case, lowercase notes and keywords, 2 to 5 keywords, more than two decimal places, and how a step writes a temperature, a time range or its full stop.
+- **Against the cache:** a `recipeId` that another file uses is an error. A name whose file exists (`Pancakes` → `pancakes.json`) is a warning that the recipe replaces it. The cache can be up to a day old.
+- An ingredient amount of `0` is allowed. The recipes use it for an amount to taste.
+- A body that is not a JSON object (`[]`, `"text"`) returns `400`.
 
 Every error the API raises comes back as JSON in this `errors` shape. An unexpected failure returns `500` with a generic message, so internal details (e.g. from GitHub) aren't exposed. Paths outside the API still get Express's default HTML 404.
 

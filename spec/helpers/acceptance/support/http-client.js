@@ -27,8 +27,12 @@ const parseBody = (rawBody) => {
 const createHttpClient = (options) => {
   const { baseUrl, timeoutMs, headers: extraHeaders = {} } = options;
 
-  const send = async (method, path) => {
-    const headers = { accept: 'application/json', ...extraHeaders };
+  const send = async (method, path, body) => {
+    const headers = {
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...extraHeaders,
+    };
 
     let response;
 
@@ -36,6 +40,7 @@ const createHttpClient = (options) => {
       response = await fetch(`${baseUrl}${path}`, {
         method,
         headers,
+        body,
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
@@ -64,6 +69,8 @@ const createHttpClient = (options) => {
 
   return {
     get: (path) => send('GET', path),
+    /** `body` is sent as JSON text: an object is serialized, a string is sent as it is. */
+    post: (path, body) => send('POST', path, typeof body === 'string' ? body : JSON.stringify(body)),
     /** A client that sends these headers on every request, e.g. an Origin. */
     withHeaders: (headers) => createHttpClient({
       ...options,

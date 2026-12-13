@@ -1,4 +1,4 @@
-const { randomBytes } = require('crypto');
+const { randomBytes, randomUUID } = require('crypto');
 const nock = require('nock');
 
 /**
@@ -38,6 +38,8 @@ const titleCase = (alias) => alias
  * block, and `nutrition: 'none'` leaves the whole block out. `servings` is the
  * yield. `ingredients` is a list of `{ ingredient, amount, unit }`, written
  * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
+ * The file's own `recipeId` is a new UUID, which the API never returns: it
+ * gives the sha as the id.
  */
 const aRecipe = ({
   alias, named = titleCase(alias), keywords = [], nutrition = 'some', servings = 4,
@@ -46,6 +48,7 @@ const aRecipe = ({
   filename: `${alias}.json`,
   sha: `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`,
   content: {
+    recipeId: randomUUID(),
     recipeName: named,
     prep: { kind: 'minutes', value: 10 },
     cook: { kind: 'minutes', value: 15 },

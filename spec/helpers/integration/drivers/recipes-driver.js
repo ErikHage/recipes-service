@@ -8,9 +8,9 @@ const {
 const { status } = require('../support/status-codes');
 
 /**
- * GET /recipes and GET /recipes/:recipeId.
+ * GET /recipes, GET /recipes/:recipeId and POST /recipes/validate.
  *
- * Every status code, header and field name the suite knows about these two
+ * Every status code, header and field name the suite knows about these
  * endpoints lives here. Methods take the recipe fixtures a spec declared --
  * `{ filename, sha, content }` from support/github-mock.js -- and, unlike the
  * acceptance driver, can check the exact values the service should return for
@@ -46,10 +46,10 @@ const expectedNutrition = (nutrition) => ({
   ...nutrition,
 });
 
-/** The file's content with its id, and `nutrition: {}` when the file has none. */
+/** The file's content with the sha as its id, and `nutrition: {}` when the file has none. */
 const expectedRecipe = (recipe) => ({
-  recipeId: recipe.sha,
   ...recipe.content,
+  recipeId: recipe.sha,
   nutrition: recipe.content.nutrition ? expectedNutrition(recipe.content.nutrition) : {},
 });
 
@@ -155,6 +155,58 @@ const createRecipesDriver = (client) => ({
         && error.message === 'Error during validation',
       `an errors list whose first entry has status ${status.BAD_REQUEST}, code VALIDATION_ERROR, `
         + 'source recipes-service and message "Error during validation"',
+      response,
+      what,
+    );
+  },
+
+  /**
+   * POSTs `draft` to /recipes/validate. It replies 200 with `expected.valid`,
+   * and problems that are exactly `expected.problems` (`<severity> <rule> <path>`
+   * each, in order), each with a message.
+   */
+  async validateReports(draft, expected) {
+    const what = `validating a draft named "${draft.recipeName}"`;
+    const response = await client.post('/recipes/validate', draft);
+
+    expectStatus(response, status.OK, what);
+    expectContentType(response, 'application/json', what);
+
+    const body = response.body || {};
+    const problems = Array.isArray(body.problems) ? body.problems : [];
+
+    expectThat(
+      body.valid === expected.valid,
+      `valid: ${expected.valid}`,
+      response,
+      what,
+    );
+    expectThat(
+      problems.every((problem) => typeof problem.message === 'string' && problem.message.length > 0),
+      'a message on every problem',
+      response,
+      what,
+    );
+    expectThat(
+      JSON.stringify(problems.map((problem) => `${problem.severity} ${problem.rule} ${problem.path}`))
+        === JSON.stringify(expected.problems),
+      `exactly these problems, in order: ${JSON.stringify(expected.problems)}`,
+      response,
+      what,
+    );
+  },
+
+  /** POSTs `body` (JSON text) to /recipes/validate. It replies 400 with a JSON errors list. */
+  async validateOfNonObjectIsRejectedAsBadRequest(body) {
+    const what = `validating a body of ${body}`;
+    const response = await client.post('/recipes/validate', body);
+
+    expectStatus(response, status.BAD_REQUEST, what);
+    expectContentType(response, 'application/json', what);
+    expectThat(
+      Array.isArray(response.body && response.body.errors)
+        && response.body.errors[0].status === status.BAD_REQUEST,
+      `an errors list whose first entry has status ${status.BAD_REQUEST}`,
       response,
       what,
     );

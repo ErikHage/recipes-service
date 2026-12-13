@@ -125,4 +125,33 @@ describe('Recipes Serializer', () => {
       });
     });
   });
+
+  describe('#validateRecipe', () => {
+    describe('#toResponse', () => {
+      const anError = { path: 'recipeId', rule: 'recipeId', message: 'Use a UUID.', severity: 'error' };
+      const aWarning = {
+        path: 'keywords', rule: 'keywords', message: 'Use 2 to 5.', severity: 'warning',
+      };
+
+      it('should be valid when there are only warnings', () => {
+        expect(recipesSerializer.validateRecipe.toResponse([aWarning]))
+          .to.deep.equal({ valid: true, problems: [aWarning] });
+      });
+
+      it('should not be valid when there is an error', () => {
+        expect(recipesSerializer.validateRecipe.toResponse([anError, aWarning]))
+          .to.deep.equal({ valid: false, problems: [anError, aWarning] });
+      });
+
+      it('should send only the four fields of a problem', () => {
+        expect(recipesSerializer.validateRecipe.toResponse([{ ...anError, extra: 1 }]).problems)
+          .to.deep.equal([anError]);
+      });
+
+      it('should be valid with no problems', () => {
+        expect(recipesSerializer.validateRecipe.toResponse([]))
+          .to.deep.equal({ valid: true, problems: [] });
+      });
+    });
+  });
 });

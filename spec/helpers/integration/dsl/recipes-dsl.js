@@ -1,7 +1,8 @@
 const { randomBytes } = require('crypto');
 const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
-const { alias, ingredients } = require('./params');
+const { alias, ingredients, outcome } = require('./params');
+const { FLAWS, aDraft } = require('../support/drafts');
 
 /**
  * The recipes API, in words. Every step takes `"name: value"` strings, resolves
@@ -51,6 +52,41 @@ const createRecipesDsl = (world, recipes) => ({
     const params = parseDslArgs(args, { recipe: alias(), scale: required() });
 
     await recipes.getWithScaleIsRejectedAsBadRequest(world.recipeNamed(params.recipe), params.scale);
+  },
+
+  /**
+   * Sends a draft recipe to be checked. `named` (its recipeName), optional
+   * `reusing` (a recipe alias: the draft takes that file's recipeId),
+   * optional `flaw` (one way to break a rule; default: none), `expect: valid |
+   * invalid`, and optional `problems`: each `<severity> <rule> <path>`,
+   * comma-separated, which must be exactly the problems reported.
+   */
+  async checkDraft(...args) {
+    const params = parseDslArgs(args, {
+      named: required(),
+      reusing: optional(),
+      flaw: optional().allowedValues(...Object.keys(FLAWS)).withDefault('none'),
+      expect: outcome('valid', 'invalid'),
+      problems: optional().multiple({ separator: ',' }),
+    });
+
+    const draft = aDraft({
+      named: params.named,
+      flaw: params.flaw,
+      ...(params.reusing === undefined ? {} : { recipeId: world.recipeNamed(params.reusing).content.recipeId }),
+    });
+
+    await recipes.validateReports(draft, {
+      valid: params.expect === 'valid',
+      problems: params.problems.map((problem) => problem.trim()),
+    });
+  },
+
+  /** `body`: JSON text that is not an object, such as `[]`. It is rejected as a bad request. */
+  async checkNonObjectDraftIsRejected(...args) {
+    const params = parseDslArgs(args, { body: required() });
+
+    await recipes.validateOfNonObjectIsRejectedAsBadRequest(params.body);
   },
 
   /** Optional `scale`. Asks for an id no recipe has; nothing comes back. */

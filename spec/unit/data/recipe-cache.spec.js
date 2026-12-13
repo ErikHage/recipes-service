@@ -164,6 +164,21 @@ describe('Recipe Cache', () => {
     });
   });
 
+  describe('#getRecipeFiles', () => {
+    it('should return the file name and the id in the file of each cached recipe', () => {
+      cacheInstance.addRecipe(pancakesMetadata, { ...pancakes, recipeId: 'uuid-pancakes' });
+
+      expect(cacheInstance.getRecipeFiles()).to.deep.equal([{
+        filename: 'pancakes.json',
+        recipeId: 'uuid-pancakes',
+      }]);
+    });
+
+    it('should return an empty array when nothing is cached', () => {
+      expect(cacheInstance.getRecipeFiles()).to.deep.equal([]);
+    });
+  });
+
   describe('#getRecipe', () => {
     it('should return the cached recipe', () => {
       cacheInstance.addRecipe(pancakesMetadata, pancakes);
