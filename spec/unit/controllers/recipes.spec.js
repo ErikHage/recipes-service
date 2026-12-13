@@ -155,8 +155,31 @@ describe('Recipes Controller', () => {
       expect(res.status).to.have.been.calledWith(200);
       expect(res.send).to.have.been.calledWith(serializerResponse);
       expect(next).to.not.have.been.called();
-      expect(recipesServiceStub.validateRecipe).to.have.been.calledWith(recipe);
+      expect(recipesServiceStub.validateRecipe).to.have.been.calledWith(recipe, undefined);
       expect(serializer.validateRecipe.toResponse).to.have.been.calledWith(problems);
+    });
+
+    it('should pass the file name from the query to the service', async () => {
+      sinon.stub(serializer.validateRecipe, 'toResponse').returns({});
+      recipesServiceStub.validateRecipe.resolves([]);
+
+      req = { body: {}, query: { filename: 'apple-sauce.json' } };
+
+      await recipesControllerInstance.validateRecipe(req, res, next);
+
+      expect(res.status).to.have.been.calledWith(200);
+      expect(recipesServiceStub.validateRecipe).to.have.been.calledWith({}, 'apple-sauce.json');
+    });
+
+    ['apple-sauce', '../secrets.json', 'a/b.json', ''].forEach((filename) => {
+      it(`should pass a VALIDATION_ERROR to next for a file name of "${filename}"`, async () => {
+        req = { body: {}, query: { filename } };
+
+        await recipesControllerInstance.validateRecipe(req, res, next);
+
+        expect(recipesServiceStub.validateRecipe).to.not.have.been.called();
+        expect(next.firstCall.args[0].code).to.equal('VALIDATION_ERROR');
+      });
     });
 
     [undefined, [], 'text', 7].forEach((body) => {

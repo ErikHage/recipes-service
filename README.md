@@ -136,7 +136,8 @@ curl -X POST -H 'content-type: application/json' -d @crispy-oven-fries.json \
 - **`severity`:**
   - `error` for a rule that can be checked exactly: the keys and their order, types, a lowercase v4 `recipeId`, `minutes` or `hours`, steps numbered from 1, all six nutrition values, and an abbreviated unit.
   - `warning` for a rule that needs a guess: plural kinds, title case, lowercase notes and keywords, 2 to 5 keywords, more than two decimal places, and how a step writes a temperature, a time range or its full stop.
-- **Against the cache:** a `recipeId` that another file uses is an error. A name whose file exists (`Pancakes` → `pancakes.json`) is a warning that the recipe replaces it. The cache can be up to a day old.
+- **`?filename=apple-sauce.json`** (optional) says which file the recipe was loaded from. Without it, the file is the one the name gives (`Applesauce` → `applesauce.json`). Given, a name that gives another file is a warning.
+- **Against the cache:** a `recipeId` that another file uses is an error. When the recipe's file exists, a warning says the recipe replaces it. The cache can be up to a day old.
 - An ingredient amount of `0` is allowed. The recipes use it for an amount to taste.
 - A body that is not a JSON object (`[]`, `"text"`) returns `400`.
 

@@ -161,13 +161,15 @@ const createRecipesDriver = (client) => ({
   },
 
   /**
-   * POSTs `draft` to /recipes/validate. It replies 200 with `expected.valid`,
-   * and problems that are exactly `expected.problems` (`<severity> <rule> <path>`
-   * each, in order), each with a message.
+   * POSTs `draft` to /recipes/validate, as the file `filename` when given. It
+   * replies 200 with `expected.valid`, and problems that are exactly
+   * `expected.problems` (`<severity> <rule> <path>` each, in order), each with
+   * a message.
    */
-  async validateReports(draft, expected) {
-    const what = `validating a draft named "${draft.recipeName}"`;
-    const response = await client.post('/recipes/validate', draft);
+  async validateReports(draft, expected, filename) {
+    const what = `validating a draft named "${draft.recipeName}"${filename ? ` loaded from ${filename}` : ''}`;
+    const query = filename === undefined ? '' : `?filename=${encodeURIComponent(filename)}`;
+    const response = await client.post(`/recipes/validate${query}`, draft);
 
     expectStatus(response, status.OK, what);
     expectContentType(response, 'application/json', what);

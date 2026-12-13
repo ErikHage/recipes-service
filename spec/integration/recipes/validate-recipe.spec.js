@@ -62,6 +62,31 @@ describe('POST /recipes/validate (integration)', () => {
     );
   });
 
+  it('accepts the id of the file a recipe was loaded from, when its name gives another file', async () => {
+    await github.hasRecipe('recipe: apple-sauce', 'named: Applesauce');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkDraft(
+      'named: Applesauce',
+      'reusing: apple-sauce',
+      'loaded from: apple-sauce',
+      'expect: valid',
+      'problems: warning file-name recipeName, warning file-name recipeName',
+    );
+  });
+
+  it('reports that id when the recipe is not sent as that file', async () => {
+    await github.hasRecipe('recipe: apple-sauce', 'named: Applesauce');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkDraft(
+      'named: Applesauce',
+      'reusing: apple-sauce',
+      'expect: invalid',
+      'problems: error recipeId recipeId',
+    );
+  });
+
   ['[]', '"text"', '7'].forEach((body) => {
     it(`rejects a body of ${body}`, async () => {
       await recipes.checkNonObjectDraftIsRejected(`body: ${body}`);

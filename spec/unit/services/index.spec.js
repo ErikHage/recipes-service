@@ -36,10 +36,23 @@ describe('Recipes Service', () => {
       expect(problems).to.deep.include({
         path: 'recipeId',
         rule: 'recipeId',
-        message: 'The recipe in some-recipe.json uses this id. Use a new UUID.',
+        message: 'The recipe in some-recipe.json uses this id. '
+          + 'To edit that recipe, load some-recipe.json. Otherwise, use a new UUID.',
         severity: 'error',
       });
       expect(recipesCacheStub.getRecipeFiles).to.have.been.called();
+    });
+
+    it('should take the recipe as the file it was loaded from', async () => {
+      const uuid = '3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b';
+      recipesCacheStub.getRecipeFiles.returns([{ filename: 'some-recipe.json', recipeId: uuid }]);
+
+      const problems = await serviceInstance.validateRecipe(
+        { recipeId: uuid, recipeName: 'Other Recipe' },
+        'some-recipe.json',
+      );
+
+      expect(problems.map(problem => problem.path)).to.not.include('recipeId');
     });
   });
 

@@ -57,6 +57,7 @@ const createRecipesDsl = (world, recipes) => ({
   /**
    * Sends a draft recipe to be checked. `named` (its recipeName), optional
    * `reusing` (a recipe alias: the draft takes that file's recipeId),
+   * optional `loaded from` (a recipe alias: the draft is sent as that file),
    * optional `flaw` (one way to break a rule; default: none), `expect: valid |
    * invalid`, and optional `problems`: each `<severity> <rule> <path>`,
    * comma-separated, which must be exactly the problems reported.
@@ -65,6 +66,7 @@ const createRecipesDsl = (world, recipes) => ({
     const params = parseDslArgs(args, {
       named: required(),
       reusing: optional(),
+      'loaded from': optional(),
       flaw: optional().allowedValues(...Object.keys(FLAWS)).withDefault('none'),
       expect: outcome('valid', 'invalid'),
       problems: optional().multiple({ separator: ',' }),
@@ -76,10 +78,12 @@ const createRecipesDsl = (world, recipes) => ({
       ...(params.reusing === undefined ? {} : { recipeId: world.recipeNamed(params.reusing).content.recipeId }),
     });
 
+    const loadedFrom = params['loaded from'];
+
     await recipes.validateReports(draft, {
       valid: params.expect === 'valid',
       problems: params.problems.map((problem) => problem.trim()),
-    });
+    }, loadedFrom === undefined ? undefined : world.recipeNamed(loadedFrom).filename);
   },
 
   /** `body`: JSON text that is not an object, such as `[]`. It is rejected as a bad request. */

@@ -40,7 +40,7 @@ const withStepText = text => aRecipe({ steps: [{ id: 1, text }] });
 const withNutrition = overrides => aRecipe({ nutrition: { ...aRecipe().nutrition, ...overrides } });
 
 /** `[severity, rule, path]` for each problem, to compare without the messages. */
-const found = (recipe, existing) => checkRecipe(recipe, existing)
+const found = (recipe, existing, filename) => checkRecipe(recipe, existing, filename)
   .map(problem => [problem.severity, problem.rule, problem.path]);
 
 describe('Recipe Standards', () => {
@@ -95,7 +95,7 @@ describe('Recipe Standards', () => {
         expect(checkRecipe(aRecipe(), existing)).to.deep.equal([{
           path: 'recipeId',
           rule: 'recipeId',
-          message: 'The recipe in other-recipe.json uses this id. Use a new UUID.',
+          message: 'The recipe in other-recipe.json uses this id. To edit that recipe, load other-recipe.json. Otherwise, use a new UUID.',
           severity: 'error',
         }]);
       });
@@ -104,6 +104,37 @@ describe('Recipe Standards', () => {
         const existing = [{ filename: 'crispy-oven-fries.json', recipeId: RECIPE_ID }];
 
         expect(found(aRecipe(), existing)).to.deep.equal([['warning', 'file-name', 'recipeName']]);
+      });
+
+      describe('when the recipe was loaded from a file', () => {
+        const existing = [{ filename: 'apple-sauce.json', recipeId: RECIPE_ID }];
+        const applesauce = aRecipe({ recipeName: 'Applesauce' });
+
+        it('should accept the id of that file, though the name gives another file', () => {
+          expect(found(applesauce, existing, 'apple-sauce.json')).to.deep.equal([
+            ['warning', 'file-name', 'recipeName'],
+            ['warning', 'file-name', 'recipeName'],
+          ]);
+        });
+
+        it('should warn that the name and the file name do not match', () => {
+          const [mismatch] = checkRecipe(applesauce, [], 'apple-sauce.json');
+
+          expect(mismatch.message).to.equal('The file is apple-sauce.json, but the name gives '
+            + 'applesauce.json. Make the name and the file name match.');
+        });
+
+        it('should name the file to load when another file uses the id', () => {
+          const problems = checkRecipe(aRecipe(), existing, 'crispy-oven-fries.json')
+            .map(problem => problem.message);
+
+          expect(problems).to.deep.equal(['The recipe in apple-sauce.json uses this id. '
+            + 'To edit that recipe, load apple-sauce.json. Otherwise, use a new UUID.']);
+        });
+
+        it('should still report an id that a different file uses', () => {
+          expect(found(applesauce, existing, 'applesauce.json')).to.deep.equal([['error', 'recipeId', 'recipeId']]);
+        });
       });
 
       it('should report a reused id when the recipe has no name', () => {
