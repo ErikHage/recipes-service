@@ -38,18 +38,20 @@ const titleCase = (alias) => alias
  * block, and `nutrition: 'none'` leaves the whole block out. `servings` is the
  * yield. `ingredients` is a list of `{ ingredient, amount, unit }`, written
  * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
+ * `source` is `{ name, url }`, left out by default.
  * The file's own `recipeId` is a new UUID, which the API never returns: it
  * gives the sha as the id.
  */
 const aRecipe = ({
   alias, named = titleCase(alias), keywords = [], nutrition = 'some', servings = 4,
-  ingredients,
+  ingredients, source,
 }) => ({
   filename: `${alias}.json`,
   sha: `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`,
   content: {
     recipeId: randomUUID(),
     recipeName: named,
+    ...(source === undefined ? {} : { source }),
     prep: { kind: 'minutes', value: 10 },
     cook: { kind: 'minutes', value: 15 },
     yield: { kind: 'servings', value: servings },

@@ -178,6 +178,48 @@ describe('Recipe Standards', () => {
       });
     });
 
+    describe('source', () => {
+      /** `source` in its place in the key order, after the name. */
+      const withSource = (source) => {
+        const { recipeId, recipeName, ...rest } = aRecipe();
+        return {
+          recipeId, recipeName, source, ...rest,
+        };
+      };
+
+      [{ name: 'Grandma' }, { name: 'Good Eats', url: 'https://example.com/fries' }].forEach((source) => {
+        it(`should accept ${JSON.stringify(source)}`, () => {
+          expect(found(withSource(source))).to.deep.equal([]);
+        });
+      });
+
+      it('should report a source out of its place', () => {
+        expect(found(aRecipe({ source: { name: 'Grandma' } }))).to.deep.equal([['error', 'top-level-keys', '']]);
+      });
+
+      ['Grandma', null, ['Grandma']].forEach((source) => {
+        it(`should report ${JSON.stringify(source)}, which is not an object`, () => {
+          expect(found(withSource(source))).to.deep.equal([['error', 'source', 'source']]);
+        });
+      });
+
+      [undefined, '', '  ', 7].forEach((name) => {
+        it(`should report a name of ${JSON.stringify(name)}`, () => {
+          expect(found(withSource({ name }))).to.deep.equal([['error', 'source', 'source.name']]);
+        });
+      });
+
+      ['', 'example.com/fries', 'javascript:alert(1)', ' https://example.com', 7, null].forEach((url) => {
+        it(`should report a url of ${JSON.stringify(url)}`, () => {
+          expect(found(withSource({ name: 'Good Eats', url }))).to.deep.equal([['error', 'source', 'source.url']]);
+        });
+      });
+
+      it('should report a key the standards do not use', () => {
+        expect(found(withSource({ name: 'Good Eats', page: 12 }))).to.deep.equal([['error', 'source', 'source.page']]);
+      });
+    });
+
     describe('prep and cook', () => {
       ['prep', 'cook'].forEach((key) => {
         it(`should report a ${key} that is not an object`, () => {

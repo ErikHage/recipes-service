@@ -21,6 +21,9 @@ const FLAWS = {
       ? { ...ingredient, quantity: { ...ingredient.quantity, value: String(ingredient.quantity.value) } }
       : ingredient)),
   }),
+  'source without a name': ({ recipeId, recipeName, ...rest }) => ({
+    recipeId, recipeName, source: { url: 'https://example.com' }, ...rest,
+  }),
   'singular yield': (draft) => ({ ...draft, yield: { kind: 'loaf', value: 1 } }),
 };
 

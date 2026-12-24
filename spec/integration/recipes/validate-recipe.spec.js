@@ -20,6 +20,15 @@ describe('POST /recipes/validate (integration)', () => {
     );
   });
 
+  it('reports a source without a name', async () => {
+    await recipes.checkDraft(
+      'named: Crispy Oven Fries',
+      'flaw: source without a name',
+      'expect: invalid',
+      'problems: error source source.name',
+    );
+  });
+
   it('reports a quantity written as text, as in the older recipes', async () => {
     await recipes.checkDraft(
       'named: Crispy Oven Fries',

@@ -89,6 +89,25 @@ describe('Recipes Serializer', () => {
         });
       });
 
+      [{ name: 'Grandma' }, { name: 'Good Eats', url: 'https://example.com' }].forEach((source) => {
+        it(`should pass on a source of ${JSON.stringify(source)}`, async () => {
+          const result = recipesSerializer.getRecipe.toResponse({
+            sha: recipeId,
+            recipeName,
+            source,
+            prep: kindValueObj,
+            cook: kindValueObj,
+            yield: kindValueObj,
+            ingredients,
+            steps,
+            keywords,
+            nutrition,
+          });
+
+          expect(result.source).to.deep.equal(source);
+        });
+      });
+
       it('should return an empty nutrition object when the recipe has none', async () => {
         const recipe = {
           sha: recipeId,

@@ -14,6 +14,16 @@ describe('GET /recipes/:recipeId (integration)', () => {
     await recipes.checkRecipe('recipe: pancakes');
   });
 
+  it('returns the source of a recipe that has one', async () => {
+    await github.hasRecipe('recipe: pancakes', 'source: Good Eats', 'source url: https://example.com/pancakes');
+    await github.hasRecipe('recipe: tomato-soup', 'source: Grandma');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkRecipe('recipe: pancakes');
+    await recipes.checkRecipe('recipe: pancakes', 'scale: 1');
+    await recipes.checkRecipe('recipe: tomato-soup');
+  });
+
   it('returns an empty nutrition object when the recipe has none', async () => {
     await github.hasRecipe('recipe: tomato-soup', 'nutrition: none');
     await recipeCache.refresh('expect: succeeds');

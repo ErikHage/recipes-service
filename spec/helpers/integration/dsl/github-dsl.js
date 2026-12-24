@@ -12,6 +12,7 @@ const createGithubDsl = (world, github) => ({
    * `recipe` (the alias, also the filename: `tomato-soup` -> tomato-soup.json),
    * optional `named` (the recipeName inside the file; default: the alias,
    * title-cased), `keywords` (comma-separated),
+   * `source` (who or what it is from) and `source url`,
    * `nutrition: some | no-serving-size | none`, `yield` (the number of
    * servings; default 4) and `ingredient` blocks (see params.ingredients;
    * default: 2 cups of flour and 2 whole eggs).
@@ -21,6 +22,8 @@ const createGithubDsl = (world, github) => ({
       recipe: alias(),
       named: optional(),
       keywords: optional().multiple({ separator: ',' }),
+      source: optional(),
+      'source url': optional(),
       nutrition: optional().allowedValues('some', 'no-serving-size', 'none').withDefault('some'),
       yield: optional().asNumber(),
       ingredients: ingredients(),
@@ -31,6 +34,12 @@ const createGithubDsl = (world, github) => ({
       ...(params.named === undefined ? {} : { named: params.named }),
       keywords: params.keywords,
       nutrition: params.nutrition,
+      ...(params.source === undefined ? {} : {
+        source: {
+          name: params.source,
+          ...(params['source url'] === undefined ? {} : { url: params['source url'] }),
+        },
+      }),
       ...(params.yield === undefined ? {} : { servings: params.yield }),
       ...(params.ingredients.length === 0 ? {} : { ingredients: params.ingredients }),
     })));

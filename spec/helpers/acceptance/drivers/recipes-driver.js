@@ -90,6 +90,18 @@ const recipeProblems = (recipe) => {
     problem('keywords is not an array of strings');
   }
 
+  // left out when the recipe has none
+  if (recipe.source !== undefined) {
+    if (!isObject(recipe.source)) {
+      problem('source is not an object');
+    } else {
+      if (!isNonEmptyString(recipe.source.name)) problem('source.name is not a non-empty string');
+      if (recipe.source.url !== undefined && !/^https?:\/\//.test(recipe.source.url)) {
+        problem('source.url is not a web address');
+      }
+    }
+  }
+
   if (!isObject(recipe.nutrition)) {
     problem('nutrition is not an object ({} when the recipe has none)');
   } else {
