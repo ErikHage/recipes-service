@@ -137,6 +137,20 @@ const createRecipesDriver = (client) => ({
     expectBodyToEqual(response, expected, what);
   },
 
+  /** Fetches `recipe`, at `scale` when given; its first step's text is `text`. */
+  async getReturnsFirstStep(recipe, scale, text) {
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
+    const response = await client.get(recipePath(recipe.sha, scale));
+
+    expectStatus(response, status.OK, what);
+    expectThat(
+      response.body?.steps?.[0]?.text === text,
+      `a first step that reads "${text}"`,
+      response,
+      what,
+    );
+  },
+
   /** Replies 400 with a JSON error body whose first entry names VALIDATION_ERROR. */
   async getWithScaleIsRejectedAsBadRequest(recipe, scale) {
     const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);

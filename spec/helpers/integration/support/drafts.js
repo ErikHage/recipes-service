@@ -24,6 +24,10 @@ const FLAWS = {
   'source without a name': ({ recipeId, recipeName, ...rest }) => ({
     recipeId, recipeName, source: { url: 'https://example.com' }, ...rest,
   }),
+  'step amount that is not one': (draft) => ({
+    ...draft,
+    steps: [{ id: 1, text: 'Peel the {{two pounds}} potatoes.' }],
+  }),
   'singular yield': (draft) => ({ ...draft, yield: { kind: 'loaf', value: 1 } }),
 };
 

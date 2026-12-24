@@ -15,7 +15,8 @@ const createGithubDsl = (world, github) => ({
    * `source` (who or what it is from) and `source url`,
    * `nutrition: some | no-serving-size | none`, `yield` (the number of
    * servings; default 4) and `ingredient` blocks (see params.ingredients;
-   * default: 2 cups of flour and 2 whole eggs).
+   * default: 2 cups of flour and 2 whole eggs), and `step` (the text of the
+   * first step).
    */
   async hasRecipe(...args) {
     const params = parseDslArgs(args, {
@@ -26,6 +27,7 @@ const createGithubDsl = (world, github) => ({
       'source url': optional(),
       nutrition: optional().allowedValues('some', 'no-serving-size', 'none').withDefault('some'),
       yield: optional().asNumber(),
+      step: optional(),
       ingredients: ingredients(),
     });
 
@@ -41,6 +43,7 @@ const createGithubDsl = (world, github) => ({
         },
       }),
       ...(params.yield === undefined ? {} : { servings: params.yield }),
+      ...(params.step === undefined ? {} : { step: params.step }),
       ...(params.ingredients.length === 0 ? {} : { ingredients: params.ingredients }),
     })));
   },

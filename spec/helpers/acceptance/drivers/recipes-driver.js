@@ -82,6 +82,7 @@ const recipeProblems = (recipe) => {
     recipe.steps.forEach((step, i) => {
       if (typeof step.id !== 'number') problem(`steps[${i}].id is not a number`);
       if (typeof step.text !== 'string') problem(`steps[${i}].text is not a string`);
+      else if (/\{\{|\}\}/.test(step.text)) problem(`steps[${i}].text shows an amount marker: ${step.text}`);
     });
   }
 
@@ -167,8 +168,9 @@ const isAbout = (actual, expected, scale) => Math.abs(actual - expected)
 /**
  * Returns what is wrong with `scaled` as `saved` multiplied by `scale`, in
  * words; empty when nothing is. Live data, so this checks the promises rather
- * than exact amounts: only the yield and the quantities change, each value is
- * multiplied, and a kind changes only to a unit amounts are converted to.
+ * than exact amounts: only the yield, the quantities and the amounts in the
+ * steps change (a step's wording is not compared, since a reader cannot tell
+ * which of its numbers scale), each value is multiplied, and a kind changes only to a unit amounts are converted to.
  */
 const scaledProblems = (saved, scaled, scale) => {
   const problems = recipeProblems(scaled);
@@ -177,6 +179,7 @@ const scaledProblems = (saved, scaled, scale) => {
     ...recipe,
     yield: { kind: recipe.yield && recipe.yield.kind },
     ingredients: (recipe.ingredients || []).map(({ quantity, ...rest }) => rest),
+    steps: (recipe.steps || []).map(({ text, ...rest }) => rest),
   });
 
   if (problems.length > 0) {
@@ -184,7 +187,7 @@ const scaledProblems = (saved, scaled, scale) => {
   }
 
   if (without(scaled) !== without(saved)) {
-    problem('something other than the yield value and the ingredient quantities changed');
+    problem('something other than the yield value, the ingredient quantities and the step texts changed');
   }
 
   const savedYield = numberIn(saved.yield.value);

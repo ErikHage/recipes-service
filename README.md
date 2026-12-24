@@ -91,8 +91,8 @@ Add `?scale=2` or `?scale=3` to get the recipe with its ingredients and yield mu
 curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
 ```
 
-- **`scale` is `1`, `2` or `3`.** With no `scale`, or `scale=1`, the recipe comes back exactly as saved. Any other value returns `400` with `VALIDATION_ERROR` as the first entry in `errors`.
-- **Only the yield and the ingredient quantities change.** Nutrition stays per serving, and everything else comes back as saved.
+- **`scale` is `1`, `2` or `3`.** With no `scale`, or `scale=1`, the recipe comes back as saved, apart from the amounts in its steps (see below). Any other value returns `400` with `VALIDATION_ERROR` as the first entry in `errors`.
+- **Only the yield, the ingredient quantities and the amounts in the steps change.** Nutrition stays per serving, and everything else comes back as saved.
 - **Each scaled value is a number.** A blank value (`""`) stays blank, and so does a value that isn't a number.
 - **Fractions are read.** A value can be a simple fraction (`"1/2"`, `"3/2"`) or a whole number and a fraction with one or more spaces between them (`"1 1/2"`). Spaces before and after the value are allowed. In the second form, the fraction must be less than 1 and not 0. Any other text stays as it is at every scale. That includes `"1/0"`, `"-1/2"`, `"1 / 2"`, `"1-1/2"`, `"1/2 cup"` and vulgar fraction characters (`"½"`). At scale 1 a fraction comes back as the saved string.
 - **Thirds are read as thirds.** A value within 0.02 of an eighth or a third is taken as that amount, so `0.33` × 3 is `1`. Scaled values are rounded to 2 decimal places.
@@ -106,6 +106,22 @@ curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
 
   The largest unit that fits is used. For example, 2 tablespoons × 2 is `0.25 cups`, but 3 tablespoons × 2 stays `6 tablespoons`. Nothing converts up to pints, quarts or gallons, or into fluid ounces. Grams stay grams.
 - **Units are matched in any case, singular or plural** (`Tablespoon`, `cup`). Other kinds (`large`, `cloves`, `15 oz cans`, `""`) are multiplied and keep their kind. The yield's kind is never converted.
+
+#### Amounts in steps
+
+A recipe file holds an amount in a step as a marker, e.g. `Add the {{0.5 cups}} brown sugar.` The service writes each marker out at every scale, 1 included, so a client never sees one:
+
+| Marker | `scale=1` | `scale=2` |
+|--------|-----------|-----------|
+| `{{0.5 cups}}` | `1/2 cup` | `1 cup` |
+| `{{2 tablespoons}}` | `2 tablespoons` | `1/4 cup` |
+| `{{4}}` | `4` | `8` |
+
+- **Amounts scale and convert** by the same rules as the ingredients.
+- **An amount near a half, third, quarter or eighth is shown as a fraction**, within 0.02. Any other amount, and any amount in grams, stays a decimal.
+- **An amount of 1 or less takes the singular** (`1/2 cup`, `1 clove`).
+- **An amount with no marker never scales**, e.g. `1 tablespoon at a time`.
+- **A marker that is not an amount**, such as `{{half cup}}`, loses its braces and keeps its words. `POST /recipes/validate` reports it as an error.
 
 ### `POST /recipes/validate`
 
@@ -136,7 +152,7 @@ curl -X POST -H 'content-type: application/json' -d @crispy-oven-fries.json \
 - **`path`** names the field, e.g. `steps[2].text`. It is `""` for the whole recipe.
 - **`rule`** is named after the `STANDARDS.md` heading the rule comes from.
 - **`severity`:**
-  - `error` for a rule that can be checked exactly: the keys and their order, a `source` with a name and, if it has a `url`, an `http` or `https` one, types, a lowercase v4 `recipeId`, `minutes` or `hours`, steps numbered from 1, all six nutrition values, and an abbreviated unit.
+  - `error` for a rule that can be checked exactly: the keys and their order, a `source` with a name and, if it has a `url`, an `http` or `https` one, types, a lowercase v4 `recipeId`, `minutes` or `hours`, steps numbered from 1, a step marker that is not an amount, all six nutrition values, and an abbreviated unit.
   - `warning` for a rule that needs a guess: plural kinds, title case, lowercase notes and keywords, 2 to 5 keywords, more than two decimal places, and how a step writes a temperature, a time range or its full stop.
 - **`?filename=apple-sauce.json`** (optional) says which file the recipe was loaded from. Without it, the file is the one the name gives (`Applesauce` → `applesauce.json`). Given, a name that gives another file is a warning.
 - **Against the cache:** a `recipeId` that another file uses is an error. When the recipe's file exists, a warning says the recipe replaces it. The cache can be up to a day old.

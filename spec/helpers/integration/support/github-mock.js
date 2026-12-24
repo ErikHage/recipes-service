@@ -39,12 +39,13 @@ const titleCase = (alias) => alias
  * yield. `ingredients` is a list of `{ ingredient, amount, unit }`, written
  * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
  * `source` is `{ name, url }`, left out by default.
+ * `step` is the text of the first step.
  * The file's own `recipeId` is a new UUID, which the API never returns: it
  * gives the sha as the id.
  */
 const aRecipe = ({
   alias, named = titleCase(alias), keywords = [], nutrition = 'some', servings = 4,
-  ingredients, source,
+  ingredients, source, step = 'Mix everything',
 }) => ({
   filename: `${alias}.json`,
   sha: `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`,
@@ -65,7 +66,7 @@ const aRecipe = ({
         name: ingredient,
       })),
     steps: [
-      { id: 1, text: 'Mix everything' },
+      { id: 1, text: step },
       { id: 2, text: 'Cook it' },
     ],
     ...(keywords.length > 0 ? { keywords } : {}),

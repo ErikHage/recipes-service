@@ -426,6 +426,25 @@ describe('Recipe Standards', () => {
       });
     });
 
+    describe('amounts in steps', () => {
+      ['Add the {{0.5 cups}} milk.', 'Add {{4}} eggs.', 'Add {{2 15 oz cans}} beans.', 'Add {{0.33 cups}} oil and {{2 large}} eggs.'].forEach((text) => {
+        it(`should accept "${text}"`, () => {
+          expect(found(withStepText(text))).to.deep.equal([]);
+        });
+      });
+
+      ['Add {{half cup}} milk.', 'Add {{}} milk.', 'Add {{0 cups}} milk.', 'Add {{1/2 cups}} milk.', 'Add {{0.5  cups}} milk.',
+        'Add {{ 0.5 cups }} milk.', 'Add {{0.5 cups milk.', 'Add 0.5 cups}} milk.', 'Add {{0.5 Cups}} milk.', 'Add {{2 tbsp}} milk.'].forEach((text) => {
+        it(`should report "${text}"`, () => {
+          expect(found(withStepText(text))).to.deep.equal([['error', 'steps', 'steps[0].text']]);
+        });
+      });
+
+      it('should warn about a singular unit', () => {
+        expect(found(withStepText('Add {{0.5 cup}} milk.'))).to.deep.equal([['warning', 'steps', 'steps[0].text']]);
+      });
+    });
+
     describe('keywords', () => {
       [undefined, 'potato', ['potato', '']].forEach((keywords) => {
         it(`should report ${JSON.stringify(keywords)}`, () => {

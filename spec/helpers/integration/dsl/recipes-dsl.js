@@ -47,6 +47,13 @@ const createRecipesDsl = (world, recipes) => ({
     });
   },
 
+  /** `recipe`, optional `scale`, `reads`: the text the recipe's first step comes back with. */
+  async checkFirstStep(...args) {
+    const params = parseDslArgs(args, { recipe: alias(), scale: optional(), reads: required() });
+
+    await recipes.getReturnsFirstStep(world.recipeNamed(params.recipe), params.scale, params.reads);
+  },
+
   /** `recipe`, `scale` (sent as given). The request is rejected as invalid. */
   async checkScaleIsRejected(...args) {
     const params = parseDslArgs(args, { recipe: alias(), scale: required() });

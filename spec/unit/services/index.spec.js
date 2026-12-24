@@ -70,11 +70,12 @@ describe('Recipes Service', () => {
   describe('#getRecipe', () => {
     describe('when the recipe is cached', () => {
       it('should return the recipe', async () => {
-        recipesCacheStub.getRecipe.returns(recipe);
+        const cached = { ...recipe, steps: [{ id: 1, text: 'Add {{0.5 cups}} milk.' }] };
+        recipesCacheStub.getRecipe.returns(cached);
 
         const result = await serviceInstance.getRecipe(recipeId);
 
-        expect(result).to.equal(recipe);
+        expect(result).to.deep.equal({ ...cached, steps: [{ id: 1, text: 'Add 1/2 cup milk.' }] });
         expect(recipesCacheStub.getRecipe).to.have.been.calledWith(recipeId);
       });
     });
@@ -85,6 +86,7 @@ describe('Recipes Service', () => {
         recipeName: 'some-recipe-name',
         yield: { kind: 'servings', value: 4 },
         ingredients: [{ quantity: { kind: 'tablespoons', value: 2 }, name: 'butter' }],
+        steps: [{ id: 1, text: 'Melt the {{2 tablespoons}} butter.' }],
       });
 
       it('should return the recipe scaled', async () => {
@@ -94,6 +96,7 @@ describe('Recipes Service', () => {
 
         expect(result.yield).to.deep.equal({ kind: 'servings', value: 8 });
         expect(result.ingredients[0].quantity).to.deep.equal({ kind: 'cups', value: 0.25 });
+        expect(result.steps[0].text).to.equal('Melt the 1/4 cup butter.');
       });
 
       it('should leave the cached recipe as it was', async () => {

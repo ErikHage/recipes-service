@@ -38,6 +38,15 @@ describe('POST /recipes/validate (integration)', () => {
     );
   });
 
+  it('reports a step marker that is not an amount', async () => {
+    await recipes.checkDraft(
+      'named: Crispy Oven Fries',
+      'flaw: step amount that is not one',
+      'expect: invalid',
+      'problems: error steps steps[0].text',
+    );
+  });
+
   it('still calls a recipe with only warnings valid', async () => {
     await recipes.checkDraft(
       'named: Crispy Oven Fries',
