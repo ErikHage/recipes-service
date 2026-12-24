@@ -32,6 +32,12 @@ describe('Step Amounts', () => {
       ['{{1 large strips}}', '1 large strip'],
       ['{{1 large eggs}}', '1 large egg'],
       ['{{1 potatoes}}', '1 potato'],
+      ['{{1 berries}}', '1 berry'],
+      ['{{1 chicken patties}}', '1 chicken patty'],
+      ['{{1 cookies}}', '1 cookie'],
+      ['{{1 brownies}}', '1 brownie'],
+      ['{{1 pies}}', '1 pie'],
+      ['{{2 berries}}', '2 berries'],
       ['{{2 15 oz cans}}', '2 15 oz cans'],
     ].forEach(([marker, expected]) => {
       it(`should write ${marker} as "${expected}"`, () => {
