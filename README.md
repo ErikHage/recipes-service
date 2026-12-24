@@ -123,7 +123,7 @@ A recipe file holds an amount in a step as a marker, e.g. `Add the {{0.5 cups}} 
 - **An amount near a half, third, quarter or eighth is shown as a fraction**, within 0.02. Any other amount, and any amount in grams, stays a decimal.
 - **An amount of 1 or less takes the singular** (`1/2 cup`, `1 clove`).
 - **An amount with no marker never scales**, e.g. `1 tablespoon at a time`.
-- **A marker that is not an amount**, such as `{{half cup}}`, loses its braces and keeps its words. `POST /recipes/validate` reports it as an error.
+- **A marker that is not an amount**, such as `{{half cup}}`, or one that is not closed, loses its braces and keeps its words. `POST /recipes/validate` reports it as an error.
 
 ### `POST /recipes/validate`
 

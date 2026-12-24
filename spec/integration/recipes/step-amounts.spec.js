@@ -31,6 +31,16 @@ describe('GET /recipes/:recipeId, amounts in steps (integration)', () => {
     );
   });
 
+  it('shows no braces for a marker that was not closed', async () => {
+    await github.hasRecipe('recipe: pancakes', 'step: Whisk {{2 tablespoons butter into the milk.');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkFirstStep(
+      'recipe: pancakes',
+      'reads: Whisk 2 tablespoons butter into the milk.',
+    );
+  });
+
   it('leaves the amounts as saved for the next request', async () => {
     await hasPancakes();
 

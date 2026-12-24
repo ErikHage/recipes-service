@@ -66,6 +66,19 @@ describe('Step Amounts', () => {
       expect(rendered('Add {{half cup}} milk.', 2)).to.equal('Add half cup milk.');
     });
 
+    [
+      ['Add {{0.5 cups milk.', 'Add 0.5 cups milk.'],
+      ['Add 0.5 cups}} milk.', 'Add 0.5 cups milk.'],
+      ['Add {{0.5 cups\n}} milk.', 'Add 0.5 cups\n milk.'],
+      ['Add {{1 cups flour and {{2 cups}} milk.', 'Add 1 cups flour and 2 cups milk.'],
+      ['Add {{{1 cups}}} milk.', 'Add 1 cup milk.'],
+      ['Add {1 cups} milk.', 'Add 1 cups milk.'],
+    ].forEach(([text, expected]) => {
+      it(`should show no braces for ${JSON.stringify(text)}`, () => {
+        expect(rendered(text)).to.equal(expected);
+      });
+    });
+
     it('should leave a step without text as it is', () => {
       expect(rendered(undefined)).to.equal(undefined);
     });
@@ -84,6 +97,13 @@ describe('Step Amounts', () => {
       expect(readMarkers('Add {{2 cups}} milk, {{4}} eggs, {{some}} salt and {{1 cups oil.')).to.deep.equal({
         amounts: [{ kind: 'cups', value: 2 }, { kind: '', value: 4 }],
         malformed: ['{{some}}', '{{'],
+      });
+    });
+
+    it('should list the braces left outside a marker', () => {
+      expect(readMarkers('Add {{1 cups flour and {{2 cups}} milk, or {{{3 cups}}}.')).to.deep.equal({
+        amounts: [{ kind: 'cups', value: 2 }, { kind: 'cups', value: 3 }],
+        malformed: ['{{', '{', '}'],
       });
     });
   });
