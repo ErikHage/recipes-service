@@ -14,6 +14,13 @@ const createGithubDriver = (githubMock) => ({
     return recipe;
   },
 
+  /** Serves `edited` (an anEditOf() fixture) in the place of `recipe`, and returns it. */
+  servesEdited(recipe, edited) {
+    githubMock.replace(recipe, edited);
+
+    return edited;
+  },
+
   /** Makes listing the repo fail with `status`. */
   listingFailsWith(status) {
     githubMock.failListing(status);

@@ -5,7 +5,7 @@ const { createTestContext } = require('../support/test-context');
  *
  * The DSL modules are stateless; a recipe declared in one step (on GitHub) is
  * checked in another (over the API), so the names live here. A name stands
- * for the fixture the spec declared, which holds the sha the app will know it
+ * for the fixture the spec declared, which holds the id the app will know it
  * by.
  *
  * Wraps the test context, which holds the plumbing underneath (drivers,
@@ -23,6 +23,11 @@ const createWorld = (testContext = createTestContext()) => {
       if (recipesByAlias.has(alias)) {
         throw new Error(`a recipe called "${alias}" is already declared in this test -- give the second one another name`);
       }
+      recipesByAlias.set(alias, recipe);
+    },
+
+    /** For a recipe whose file changes during a test. */
+    replaceRecipe(alias, recipe) {
       recipesByAlias.set(alias, recipe);
     },
 

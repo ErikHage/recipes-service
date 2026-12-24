@@ -18,6 +18,38 @@ describe('Recipe cache refresh from GitHub (integration)', () => {
     await recipes.checkRecipe('recipe: tomato-soup');
   });
 
+  it('keeps the id of a recipe that was edited, and lists it once', async () => {
+    await github.hasRecipe('recipe: pancakes', 'keywords: breakfast');
+    await recipeCache.refresh('expect: succeeds');
+    await github.editRecipe('recipe: pancakes', 'keywords: breakfast, sweet');
+
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkRecipe('recipe: pancakes');
+    await recipes.checkListIsExactly('recipes: pancakes');
+  });
+
+  ['no id', 'malformed id'].forEach((flaw) => {
+    it(`leaves out a file with ${flaw}, and logs it`, async () => {
+      await github.hasRecipe('recipe: pancakes', `flaw: ${flaw}`);
+      await github.hasRecipe('recipe: tomato-soup');
+
+      await recipeCache.refresh('expect: succeeds', 'leaving out: pancakes');
+
+      await recipes.checkListIsExactly('recipes: tomato-soup');
+    });
+  });
+
+  it('gives an id that two files have to the first, and logs the other', async () => {
+    await github.hasRecipe('recipe: pancakes');
+    await github.hasRecipe('recipe: waffles', 'reusing: pancakes');
+
+    await recipeCache.refresh('expect: succeeds', 'leaving out: waffles');
+
+    await recipes.checkRecipe('recipe: pancakes');
+    await recipes.checkListIsExactly('recipes: pancakes');
+  });
+
   it('fails when GitHub returns an error', async () => {
     await github.failsToList('status: 500');
 

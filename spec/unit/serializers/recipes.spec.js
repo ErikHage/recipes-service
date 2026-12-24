@@ -10,7 +10,7 @@ describe('Recipes Serializer', () => {
     describe('#toResponse', () => {
       it('should format the recipes array for the response', async () => {
         const recipes = [{
-          sha: recipeId,
+          recipeId,
           filename,
           name: recipeName,
           filterMatchString,
@@ -62,7 +62,7 @@ describe('Recipes Serializer', () => {
     describe('#toResponse', () => {
       it('should format the recipe for the response', async () => {
         const recipe = {
-          sha: recipeId,
+          recipeId,
           filename,
           recipeName,
           prep: kindValueObj,
@@ -92,7 +92,7 @@ describe('Recipes Serializer', () => {
       [{ name: 'Grandma' }, { name: 'Good Eats', url: 'https://example.com' }].forEach((source) => {
         it(`should pass on a source of ${JSON.stringify(source)}`, async () => {
           const result = recipesSerializer.getRecipe.toResponse({
-            sha: recipeId,
+            recipeId,
             recipeName,
             source,
             prep: kindValueObj,
@@ -110,7 +110,7 @@ describe('Recipes Serializer', () => {
 
       it('should return an empty nutrition object when the recipe has none', async () => {
         const recipe = {
-          sha: recipeId,
+          recipeId,
           recipeName,
           prep: kindValueObj,
           cook: kindValueObj,
@@ -127,7 +127,7 @@ describe('Recipes Serializer', () => {
 
       it('should return an empty serving size when the nutrition has none', async () => {
         const recipe = {
-          sha: recipeId,
+          recipeId,
           recipeName,
           prep: kindValueObj,
           cook: kindValueObj,

@@ -12,7 +12,7 @@ const { status } = require('../support/status-codes');
  *
  * Every status code, header and field name the suite knows about these
  * endpoints lives here. Methods take the recipe fixtures a spec declared --
- * `{ filename, sha, content }` from support/github-mock.js -- and, unlike the
+ * `{ filename, content }` from support/github-mock.js -- and, unlike the
  * acceptance driver, can check the exact values the service should return for
  * them.
  *
@@ -34,7 +34,7 @@ const filterMatchString = ({ recipeName, keywords = [] }) => [
 ].join('.').toLowerCase();
 
 const expectedSummary = (recipe) => ({
-  recipeId: recipe.sha,
+  recipeId: recipe.content.recipeId,
   filename: recipe.filename,
   recipeName: nameFromFilename(recipe.filename),
   filterMatchString: filterMatchString(recipe.content),
@@ -46,10 +46,9 @@ const expectedNutrition = (nutrition) => ({
   ...nutrition,
 });
 
-/** The file's content with the sha as its id, and `nutrition: {}` when the file has none. */
+/** The file's content, its id included, and `nutrition: {}` when the file has none. */
 const expectedRecipe = (recipe) => ({
   ...recipe.content,
-  recipeId: recipe.sha,
   nutrition: recipe.content.nutrition ? expectedNutrition(recipe.content.nutrition) : {},
 });
 
@@ -116,8 +115,8 @@ const createRecipesDriver = (client) => ({
 
   /** Fetches `recipe` by id, at `scale` when given; it comes back as the file holds it. */
   async getReturnsRecipe(recipe, scale) {
-    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
-    const response = await client.get(recipePath(recipe.sha, scale));
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.content.recipeId})`, scale);
+    const response = await client.get(recipePath(recipe.content.recipeId, scale));
 
     expectStatus(response, status.OK, what);
     expectBodyToEqual(response, expectedRecipe(recipe), what);
@@ -129,9 +128,9 @@ const createRecipesDriver = (client) => ({
    * the file holds it.
    */
   async getScaledReturnsRecipe(recipe, scale, scaled) {
-    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.content.recipeId})`, scale);
     const expected = expectedScaledRecipe(recipe, scaled);
-    const response = await client.get(recipePath(recipe.sha, scale));
+    const response = await client.get(recipePath(recipe.content.recipeId, scale));
 
     expectStatus(response, status.OK, what);
     expectBodyToEqual(response, expected, what);
@@ -139,8 +138,8 @@ const createRecipesDriver = (client) => ({
 
   /** Fetches `recipe`, at `scale` when given; its first step's text is `text`. */
   async getReturnsFirstStep(recipe, scale, text) {
-    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
-    const response = await client.get(recipePath(recipe.sha, scale));
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.content.recipeId})`, scale);
+    const response = await client.get(recipePath(recipe.content.recipeId, scale));
 
     expectStatus(response, status.OK, what);
     expectThat(
@@ -153,8 +152,8 @@ const createRecipesDriver = (client) => ({
 
   /** Replies 400 with a JSON error body whose first entry names VALIDATION_ERROR. */
   async getWithScaleIsRejectedAsBadRequest(recipe, scale) {
-    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.sha})`, scale);
-    const response = await client.get(recipePath(recipe.sha, scale));
+    const what = withScale(`fetching recipe ${recipe.filename} (${recipe.content.recipeId})`, scale);
+    const response = await client.get(recipePath(recipe.content.recipeId, scale));
 
     expectStatus(response, status.BAD_REQUEST, what);
     expectContentType(response, 'application/json', what);

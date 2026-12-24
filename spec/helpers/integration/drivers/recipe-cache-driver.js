@@ -20,6 +20,18 @@ const createRecipeCacheDriver = (recipeCache) => ({
     );
   },
 
+  /** The refresh works, and logs an error that names the one file it left out, `recipe`'s. */
+  async refreshLeavesOut(recipe) {
+    const { error, serverLog } = await recipeCache.refresh();
+
+    expectTrue(
+      error === undefined
+        && serverLog.length === 1
+        && serverLog[0].startsWith(`error: Left out ${recipe.filename}: `),
+      `refreshing the recipe cache\n  expected: success, logging only that it left out ${recipe.filename}\n  actual:   ${describeError(error)}\n  server log: ${serverLog.join('\n    ') || 'nothing'}`,
+    );
+  },
+
   /** The refresh rejects, passing on the status GitHub replied with. */
   async refreshIsRejectedWithStatus(status) {
     const { error } = await recipeCache.refresh();

@@ -13,6 +13,10 @@ describe('GET /recipes (acceptance)', () => {
     await recipes.checkListedIdsAreUnique();
   });
 
+  it('gives every recipe a permanent id', async () => {
+    await recipes.checkListedIdsArePermanent();
+  });
+
   it('gives every recipe a lowercase search string', async () => {
     await recipes.checkSearchStringsAreLowercase();
   });

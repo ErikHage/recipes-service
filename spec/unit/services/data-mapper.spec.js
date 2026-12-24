@@ -2,22 +2,20 @@ const dataMapper = require('../../../lib/services/recipes/data-mapper');
 
 describe('Recipes Data Mapper', () => {
   describe('#fromMetadata', () => {
-    const sha = 'some-sha';
-
     it('should map a single word filename', () => {
-      const result = dataMapper.fromMetadata({ name: 'pancakes.json', sha });
+      const result = dataMapper.fromMetadata({ name: 'pancakes.json' });
 
-      expect(result).to.deep.equal({ name: 'Pancakes', filename: 'pancakes.json', sha });
+      expect(result).to.deep.equal({ name: 'Pancakes', filename: 'pancakes.json' });
     });
 
     it('should map a hyphenated filename to capitalized words', () => {
-      const result = dataMapper.fromMetadata({ name: 'tomato-basil-soup.json', sha });
+      const result = dataMapper.fromMetadata({ name: 'tomato-basil-soup.json' });
 
       expect(result.name).to.equal('Tomato Basil Soup');
     });
 
     it('should only use the part of the filename before the first dot', () => {
-      const result = dataMapper.fromMetadata({ name: 'chili.v2.json', sha });
+      const result = dataMapper.fromMetadata({ name: 'chili.v2.json' });
 
       expect(result.name).to.equal('Chili');
       expect(result.filename).to.equal('chili.v2.json');

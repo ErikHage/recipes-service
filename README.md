@@ -4,8 +4,10 @@ A read-only REST API for recipes. The recipes are stored as JSON files in the `j
 
 ## Features
 
-- **Recipes come from GitHub.** Every recipe file is loaded through the GitHub contents API (`@octokit/rest`) into an in-memory cache, keyed by each file's git SHA.
-- **Served from the cache.** The cache is filled at startup and refreshed every 24 hours. API requests never call GitHub.
+- **Recipes come from GitHub.** Every recipe file is loaded through the GitHub contents API (`@octokit/rest`) into an in-memory cache, keyed by the `recipeId` in each file, a permanent UUID. Editing or renaming a file keeps its recipe's address.
+  - A file whose `recipeId` is missing or not a lowercase v4 UUID is left out, and logged as an error.
+  - When files share a `recipeId`, the first in GitHub's listing (by file name) keeps it. The others are left out, and logged as errors.
+- **Served from the cache.** The cache is filled at startup and replaced every 24 hours, so a deleted file's recipe goes too. API requests never call GitHub.
   - If the first load at startup fails, the process exits with code `69`.
   - If a later refresh fails, the error is logged and the service keeps serving the previous cache.
 - **Derived fields:**
@@ -34,7 +36,7 @@ curl http://localhost:3000/api/recipes-service/recipes
 ```json
 [
   {
-    "recipeId": "3f9c2e...",
+    "recipeId": "3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b",
     "filename": "pancakes.json",
     "recipeName": "Pancakes",
     "filterMatchString": "pancakes.breakfast.sweet"
@@ -44,17 +46,17 @@ curl http://localhost:3000/api/recipes-service/recipes
 
 ### `GET /recipes/:recipeId`
 
-`recipeId` is the `recipeId` returned by `GET /recipes`, which is the recipe file's git SHA.
+`recipeId` is the `recipeId` returned by `GET /recipes`, which is the UUID in the recipe's file.
 
 ```sh
-curl http://localhost:3000/api/recipes-service/recipes/3f9c2e...
+curl http://localhost:3000/api/recipes-service/recipes/3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b
 ```
 
 `200 OK`:
 
 ```json
 {
-  "recipeId": "3f9c2e...",
+  "recipeId": "3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b",
   "recipeName": "Pancakes",
   "source": { "name": "Good Eats", "url": "https://example.com/pancakes" },
   "prep": { "kind": "minutes", "value": 10 },
@@ -88,7 +90,7 @@ curl http://localhost:3000/api/recipes-service/recipes/3f9c2e...
 Add `?scale=2` or `?scale=3` to get the recipe with its ingredients and yield multiplied.
 
 ```sh
-curl "http://localhost:3000/api/recipes-service/recipes/3f9c2e...?scale=2"
+curl "http://localhost:3000/api/recipes-service/recipes/3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b?scale=2"
 ```
 
 - **`scale` is `1`, `2` or `3`.** With no `scale`, or `scale=1`, the recipe comes back as saved, apart from the amounts in its steps (see below). Any other value returns `400` with `VALIDATION_ERROR` as the first entry in `errors`.
@@ -155,7 +157,7 @@ curl -X POST -H 'content-type: application/json' -d @crispy-oven-fries.json \
   - `error` for a rule that can be checked exactly: the keys and their order, a `source` with a name and, if it has a `url`, an `http` or `https` one, types, a lowercase v4 `recipeId`, `minutes` or `hours`, steps numbered from 1, a step marker that is not an amount, all six nutrition values, and an abbreviated unit.
   - `warning` for a rule that needs a guess: plural kinds, title case, lowercase notes and keywords, 2 to 5 keywords, more than two decimal places, and how a step writes a temperature, a time range or its full stop.
 - **`?filename=apple-sauce.json`** (optional) says which file the recipe was loaded from. Without it, the file is the one the name gives (`Applesauce` → `applesauce.json`). Given, a name that gives another file is a warning.
-- **Against the cache:** a `recipeId` that another file uses is an error. When the recipe's file exists, a warning says the recipe replaces it. The cache can be up to a day old.
+- **Against the cache:** a `recipeId` that another file uses is an error. When the recipe's file exists, a warning says the recipe replaces it. The cache can be up to a day old, and does not hold a file that was left out for its `recipeId`.
 - An ingredient amount of `0` is allowed. The recipes use it for an amount to taste.
 - A body that is not a JSON object (`[]`, `"text"`) returns `400`.
 
@@ -163,9 +165,9 @@ Every error the API raises comes back as JSON in this `errors` shape. An unexpec
 
 ## Recipe file format
 
-Each file in `my-recipes/json/` is named in kebab case (e.g. `tomato-soup.json`). It has the same fields as the `GET /recipes/:recipeId` response, except `recipeId`.
+Each file in `my-recipes/json/` is named in kebab case (e.g. `tomato-soup.json`). It has the same fields as the `GET /recipes/:recipeId` response.
 
-- **Required:** `recipeName`, `prep`, `cook`, `yield`, `ingredients` and `steps`.
+- **Required:** `recipeId` (a lowercase v4 UUID that no other file has; never change it), `recipeName`, `prep`, `cook`, `yield`, `ingredients` and `steps`.
 - **Optional:** `source` (and its `url`), `keywords`, `nutrition` (and its `servingSize`) and an ingredient's `notes`.
 - **Ingredient kinds** are lowercase plurals. Use `fluid ounces` for a liquid measured by volume and `ounces` for weight, since scaling converts the two differently.
 

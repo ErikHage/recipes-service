@@ -10,7 +10,6 @@ describe('Recipes Datasource', () => {
 
   const filename = 'some-name.json';
   const name = 'Some Name';
-  const sha = 'some-sha';
   const repoParams = {
     owner: 'ErikHage',
     repo: 'my-recipes',
@@ -32,11 +31,11 @@ describe('Recipes Datasource', () => {
   describe('#getRecipes', () => {
     describe('when a success response is received', () => {
       it('should return the mapped metadata', async () => {
-        octokitStub.request.resolves({ data: [{ name: filename, sha }] });
+        octokitStub.request.resolves({ data: [{ name: filename, sha: 'some-sha' }] });
 
         const result = await datasourceInstance.getRecipes();
 
-        expect(result).to.deep.equal([{ name, filename, sha }]);
+        expect(result).to.deep.equal([{ name, filename }]);
         expect(octokitStub.request).to.have.been.calledWith(
           'GET /repos/{owner}/{repo}/contents/json',
           repoParams,

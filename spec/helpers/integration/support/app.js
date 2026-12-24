@@ -10,8 +10,34 @@
  */
 const app = require('../../../../lib/app');
 const dependencies = require('../../../../lib/dependencies');
-// the http client captures what the app logs while it handles a request
 const logger = require('../../../../lib/helpers/logging');
+
+/**
+ * Runs `send` and resolves to `{ result, serverLog }`, where `serverLog` is what
+ * the app logged meanwhile as a warning or an error, each as `<level>: <text>`.
+ * init.js silences the logger, so the log is captured here: a passing 404 test
+ * stays quiet and a failing one can show it.
+ */
+const CAPTURED_LEVELS = ['warn', 'error'];
+
+const capturingServerLog = async (send) => {
+  const serverLog = [];
+  const originals = {};
+
+  CAPTURED_LEVELS.forEach((level) => {
+    originals[level] = logger[level];
+    logger[level] = (...args) => serverLog.push(`${level}: ${args.map((arg) => (
+      typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ')}`);
+  });
+
+  try {
+    return { result: await send(), serverLog };
+  } finally {
+    CAPTURED_LEVELS.forEach((level) => {
+      logger[level] = originals[level];
+    });
+  }
+};
 
 /**
  * The app's recipe cache, refreshed the way the running service refreshes it,
@@ -22,21 +48,20 @@ const logger = require('../../../../lib/helpers/logging');
  * mocks, so the listing they serve holds every recipe the spec has declared.
  */
 const createRecipeCacheClient = ({ beforeRefresh = () => {} } = {}) => ({
-  /** Resolves to `{ error }`, where `error` is undefined when the refresh succeeded. */
+  /** Resolves to `{ error, serverLog }`, where `error` is undefined when the refresh succeeded. */
   async refresh() {
     beforeRefresh();
 
-    try {
-      await dependencies.recipeCache.refreshCache();
-      return { error: undefined };
-    } catch (error) {
-      return { error };
-    }
+    const { result: error, serverLog } = await capturingServerLog(
+      () => dependencies.recipeCache.refreshCache().then(() => undefined, (err) => err),
+    );
+
+    return { error, serverLog };
   },
 
   /**
-   * Empties the cache. refreshCache() only ever adds recipes, so without this
-   * one test's recipes would still be listed in the next test. There is no
+   * Empties the cache. Without this, a test that never refreshes would still
+   * see the last test's recipes. There is no
    * public way to clear it, so this reaches into the field.
    */
   reset() {
@@ -46,6 +71,6 @@ const createRecipeCacheClient = ({ beforeRefresh = () => {} } = {}) => ({
 
 module.exports = {
   app,
+  capturingServerLog,
   createRecipeCacheClient,
-  logger,
 };

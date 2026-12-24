@@ -22,6 +22,8 @@ const FIXTURE_PREFIX = 'int';
 
 const uniqueSuffix = () => randomBytes(3).toString('hex');
 
+const aSha = (alias) => `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`;
+
 const titleCase = (alias) => alias
   .split('-')
   .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -30,8 +32,8 @@ const titleCase = (alias) => alias
 /**
  * A recipe file as it sits in the repo: `{ filename, sha, content }`, where
  * `content` is the recipe JSON. The file is named after the alias
- * (`tomato-soup` -> `tomato-soup.json`); the sha gets a prefix and a random
- * suffix, since it is the recipe's id in the API.
+ * (`tomato-soup` -> `tomato-soup.json`); the sha is random, and the API should
+ * never show it.
  *
  * `named` is the recipeName inside the file (default: the alias, title-cased);
  * `nutrition: 'no-serving-size'` leaves the serving size out of the nutrition
@@ -40,17 +42,17 @@ const titleCase = (alias) => alias
  * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
  * `source` is `{ name, url }`, left out by default.
  * `step` is the text of the first step.
- * The file's own `recipeId` is a new UUID, which the API never returns: it
- * gives the sha as the id.
+ * `recipeId` is the recipe's id in the API: a new UUID by default, and left out
+ * when null.
  */
 const aRecipe = ({
   alias, named = titleCase(alias), keywords = [], nutrition = 'some', servings = 4,
-  ingredients, source, step = 'Mix everything',
+  ingredients, source, step = 'Mix everything', recipeId = randomUUID(),
 }) => ({
   filename: `${alias}.json`,
-  sha: `${FIXTURE_PREFIX}-${alias}-${uniqueSuffix()}`,
+  sha: aSha(alias),
   content: {
-    recipeId: randomUUID(),
+    ...(recipeId === null ? {} : { recipeId }),
     recipeName: named,
     ...(source === undefined ? {} : { source }),
     prep: { kind: 'minutes', value: 10 },
@@ -79,6 +81,13 @@ const aRecipe = ({
   },
 });
 
+/** The same file after an edit: `changes` to its content, and so a new sha. */
+const anEditOf = (recipe, changes) => ({
+  ...recipe,
+  sha: aSha(recipe.filename),
+  content: { ...recipe.content, ...changes },
+});
+
 const toFileResponse = (recipe) => ({
   name: recipe.filename,
   sha: recipe.sha,
@@ -94,6 +103,11 @@ const createGithubMock = () => {
     /** Adds a recipe file to the repo. */
     serve(recipe) {
       served.push(recipe);
+    },
+
+    /** Puts `edited` in the place of `recipe`. */
+    replace(recipe, edited) {
+      served = served.map((file) => (file === recipe ? edited : file));
     },
 
     /** Makes the listing fail with this status, whatever else is served. */
@@ -133,5 +147,6 @@ const createGithubMock = () => {
 
 module.exports = {
   aRecipe,
+  anEditOf,
   createGithubMock,
 };

@@ -1,7 +1,7 @@
 const { scaleRecipe } = require('../../../lib/helpers/recipe-scaler');
 
 const aRecipe = (ingredients, recipeYield = { kind: 'servings', value: 4 }) => ({
-  sha: 'some-sha',
+  recipeId: 'some-recipe-id',
   recipeName: 'Some Recipe',
   yield: recipeYield,
   ingredients: ingredients.map(([value, kind], i) => ({

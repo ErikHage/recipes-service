@@ -11,11 +11,21 @@ describe('Recipe Cache', () => {
   const buildMetadata = (i) => ({
     name: `Recipe ${i}`,
     filename: `recipe-${i}.json`,
-    sha: `sha-${i}`,
   });
+  /** A different v4 UUID for each `i` from 0 to 99. */
+  const buildId = (i) => `3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a${String(i).padStart(2, '0')}`;
 
-  const pancakesMetadata = { name: 'Pancakes', filename: 'pancakes.json', sha: 'sha-pancakes' };
-  const pancakes = { recipeName: 'Fluffy Pancakes', keywords: ['Breakfast', 'sweet'] };
+  /** What GitHub serves: `[metadata, recipe]` pairs, in the order it lists them. */
+  const serve = (...files) => {
+    datasourceStub.getRecipes.resolves(files.map(([metadata]) => metadata));
+    files.forEach(([{ filename }, recipe]) => {
+      datasourceStub.getRecipe.withArgs(filename).resolves(recipe);
+    });
+  };
+
+  const pancakesMetadata = { name: 'Pancakes', filename: 'pancakes.json' };
+  const pancakesId = buildId(99);
+  const pancakes = { recipeId: pancakesId, recipeName: 'Fluffy Pancakes', keywords: ['Breakfast', 'sweet'] };
 
   beforeEach(() => {
     datasourceStub = {
@@ -45,14 +55,13 @@ describe('Recipe Cache', () => {
     });
 
     describe('when there are recipes', () => {
-      it('should fetch and cache each recipe by sha', async () => {
-        datasourceStub.getRecipes.resolves([pancakesMetadata]);
-        datasourceStub.getRecipe.withArgs('pancakes.json').resolves(pancakes);
+      it('should fetch and cache each recipe by the id in its file', async () => {
+        serve([pancakesMetadata, pancakes]);
 
         await cacheInstance.refreshCache();
 
         expect(cacheInstance.cache).to.deep.equal({
-          'sha-pancakes': {
+          [pancakesId]: {
             ...pancakesMetadata,
             ...pancakes,
             filterMatchString: 'fluffy.pancakes.breakfast.sweet',
@@ -63,15 +72,76 @@ describe('Recipe Cache', () => {
 
     describe('when there are more than 10 recipes', () => {
       it('should cache all of them and log progress every 10', async () => {
-        const metadata = [...Array(12).keys()].map(buildMetadata);
-        datasourceStub.getRecipes.resolves(metadata);
-        datasourceStub.getRecipe.resolves({ recipeName: 'Some Recipe' });
+        serve(...[...Array(12).keys()].map((i) => (
+          [buildMetadata(i), { recipeId: buildId(i), recipeName: 'Some Recipe' }])));
 
         await cacheInstance.refreshCache();
 
         expect(Object.keys(cacheInstance.cache)).to.have.length(12);
         expect(logger.info).to.have.been.calledWith('fetched 10 recipes');
         expect(logger.info).to.have.been.calledWith('fetched 12 recipes');
+      });
+    });
+
+    [undefined, null, '', 7, 'not-a-uuid', pancakesId.toUpperCase()].forEach((recipeId) => {
+      describe(`when a file's recipeId is ${JSON.stringify(recipeId)}`, () => {
+        it('should leave the file out, log it, and cache the rest', async () => {
+          serve([buildMetadata(0), { recipeId, recipeName: 'Recipe Zero' }], [pancakesMetadata, pancakes]);
+
+          await cacheInstance.refreshCache();
+
+          expect(Object.keys(cacheInstance.cache)).to.deep.equal([pancakesId]);
+          expect(logger.error).to.have.been.calledOnceWithExactly(
+            'Left out recipe-0.json: its recipeId is not a lowercase version 4 UUID',
+          );
+        });
+      });
+    });
+
+    describe('when two files have the same recipeId', () => {
+      it('should keep the first listed and log the other', async () => {
+        serve([pancakesMetadata, pancakes], [buildMetadata(0), { ...pancakes, recipeName: 'Copied Pancakes' }]);
+
+        await cacheInstance.refreshCache();
+
+        expect(cacheInstance.getRecipe(pancakesId).recipeName).to.equal('Fluffy Pancakes');
+        expect(cacheInstance.getRecipesMetadata()).to.have.length(1);
+        expect(logger.error).to.have.been.calledOnceWithExactly(
+          `Left out recipe-0.json: pancakes.json has the same recipeId, ${pancakesId}`,
+        );
+      });
+    });
+
+    describe('when the recipes changed since the last refresh', () => {
+      beforeEach(async () => {
+        serve([pancakesMetadata, pancakes]);
+        await cacheInstance.refreshCache();
+      });
+
+      it('should replace a recipe that was edited', async () => {
+        serve([pancakesMetadata, { recipeId: pancakesId, recipeName: 'Thin Pancakes' }]);
+
+        await cacheInstance.refreshCache();
+
+        expect(cacheInstance.getRecipe(pancakesId).recipeName).to.equal('Thin Pancakes');
+        expect(cacheInstance.getRecipe(pancakesId).keywords).to.be.undefined();
+      });
+
+      it('should keep the id of a recipe whose file was renamed', async () => {
+        serve([{ name: 'Crepes', filename: 'crepes.json' }, pancakes]);
+
+        await cacheInstance.refreshCache();
+
+        expect(cacheInstance.getRecipeFiles()).to.deep.equal([{ filename: 'crepes.json', recipeId: pancakesId }]);
+        expect(logger.error).to.not.have.been.called();
+      });
+
+      it('should drop a recipe whose file was deleted', async () => {
+        serve([buildMetadata(0), { recipeId: buildId(0), recipeName: 'Recipe Zero' }]);
+
+        await cacheInstance.refreshCache();
+
+        expect(cacheInstance.getRecipe(pancakesId)).to.be.undefined();
       });
     });
 
@@ -93,16 +163,17 @@ describe('Recipe Cache', () => {
     });
 
     describe('when fetching a recipe fails partway through', () => {
-      it('should rethrow and keep the recipes cached before the failure', async () => {
-        datasourceStub.getRecipes.resolves([buildMetadata(0), buildMetadata(1)]);
-        datasourceStub.getRecipe.withArgs('recipe-0.json').resolves({ recipeName: 'Recipe Zero' });
+      it('should rethrow and keep the recipes of the last refresh', async () => {
+        serve([pancakesMetadata, pancakes]);
+        await cacheInstance.refreshCache();
+        serve([buildMetadata(0), { recipeId: buildId(0), recipeName: 'Recipe Zero' }], [buildMetadata(1)]);
         datasourceStub.getRecipe.withArgs('recipe-1.json').rejects(SOMETHING_WENT_WRONG);
 
         try {
           await cacheInstance.refreshCache();
         } catch (err) {
           expect(err).to.equal(SOMETHING_WENT_WRONG);
-          expect(Object.keys(cacheInstance.cache)).to.deep.equal(['sha-0']);
+          expect(Object.keys(cacheInstance.cache)).to.deep.equal([pancakesId]);
           return;
         }
         throw ERROR_WAS_EXPECTED;
@@ -110,49 +181,29 @@ describe('Recipe Cache', () => {
     });
   });
 
-  describe('#addRecipe', () => {
-    describe('when the recipe has keywords', () => {
-      it('should include them in the filterMatchString', () => {
-        cacheInstance.addRecipe(pancakesMetadata, pancakes);
+  describe('filterMatchString', () => {
+    [
+      ['the name and keywords', { keywords: ['Breakfast', 'sweet'] }, 'fluffy.pancakes.breakfast.sweet'],
+      ['the name only, with no keywords', { keywords: undefined }, 'fluffy.pancakes'],
+      ['the name only, with an empty keywords list', { keywords: [] }, 'fluffy.pancakes'],
+    ].forEach(([what, change, expected]) => {
+      it(`should be ${what}`, async () => {
+        serve([pancakesMetadata, { ...pancakes, ...change }]);
 
-        expect(cacheInstance.cache['sha-pancakes'].filterMatchString)
-          .to.equal('fluffy.pancakes.breakfast.sweet');
-      });
-    });
+        await cacheInstance.refreshCache();
 
-    describe('when the recipe has no keywords', () => {
-      it('should build the filterMatchString from the name only', () => {
-        cacheInstance.addRecipe(pancakesMetadata, { recipeName: 'Fluffy Pancakes' });
-
-        expect(cacheInstance.cache['sha-pancakes'].filterMatchString).to.equal('fluffy.pancakes');
-      });
-    });
-
-    describe('when the recipe has an empty keywords list', () => {
-      it('should build the filterMatchString from the name only, with no trailing dot', () => {
-        cacheInstance.addRecipe(pancakesMetadata, { recipeName: 'Fluffy Pancakes', keywords: [] });
-
-        expect(cacheInstance.cache['sha-pancakes'].filterMatchString).to.equal('fluffy.pancakes');
-      });
-    });
-
-    describe('when the sha is already cached', () => {
-      it('should replace the existing entry', () => {
-        cacheInstance.addRecipe(pancakesMetadata, pancakes);
-        cacheInstance.addRecipe(pancakesMetadata, { recipeName: 'Thin Pancakes' });
-
-        expect(cacheInstance.cache['sha-pancakes'].recipeName).to.equal('Thin Pancakes');
-        expect(cacheInstance.cache['sha-pancakes'].keywords).to.be.undefined();
+        expect(cacheInstance.getRecipe(pancakesId).filterMatchString).to.equal(expected);
       });
     });
   });
 
   describe('#getRecipesMetadata', () => {
-    it('should return only the metadata fields of each cached recipe', () => {
-      cacheInstance.addRecipe(pancakesMetadata, pancakes);
+    it('should return only the metadata fields of each cached recipe', async () => {
+      serve([pancakesMetadata, pancakes]);
+      await cacheInstance.refreshCache();
 
       expect(cacheInstance.getRecipesMetadata()).to.deep.equal([{
-        sha: 'sha-pancakes',
+        recipeId: pancakesId,
         filename: 'pancakes.json',
         name: 'Pancakes',
         filterMatchString: 'fluffy.pancakes.breakfast.sweet',
@@ -165,12 +216,13 @@ describe('Recipe Cache', () => {
   });
 
   describe('#getRecipeFiles', () => {
-    it('should return the file name and the id in the file of each cached recipe', () => {
-      cacheInstance.addRecipe(pancakesMetadata, { ...pancakes, recipeId: 'uuid-pancakes' });
+    it('should return the file name and the id in the file of each cached recipe', async () => {
+      serve([pancakesMetadata, pancakes]);
+      await cacheInstance.refreshCache();
 
       expect(cacheInstance.getRecipeFiles()).to.deep.equal([{
         filename: 'pancakes.json',
-        recipeId: 'uuid-pancakes',
+        recipeId: pancakesId,
       }]);
     });
 
@@ -180,10 +232,11 @@ describe('Recipe Cache', () => {
   });
 
   describe('#getRecipe', () => {
-    it('should return the cached recipe', () => {
-      cacheInstance.addRecipe(pancakesMetadata, pancakes);
+    it('should return the cached recipe', async () => {
+      serve([pancakesMetadata, pancakes]);
+      await cacheInstance.refreshCache();
 
-      expect(cacheInstance.getRecipe('sha-pancakes').recipeName).to.equal('Fluffy Pancakes');
+      expect(cacheInstance.getRecipe(pancakesId).recipeName).to.equal('Fluffy Pancakes');
     });
 
     it('should return undefined when the recipe is not cached', () => {

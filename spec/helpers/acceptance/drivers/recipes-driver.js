@@ -23,6 +23,9 @@ const { status } = require('../support/status-codes');
 const SUMMARY_FIELDS = ['recipeId', 'filename', 'recipeName', 'filterMatchString'];
 const NUTRITION_FIELDS = ['calories', 'fats', 'carbohydrates', 'sugars', 'protein'];
 
+/** A lowercase v4 UUID -- the id my-recipes' STANDARDS.md asks each file to have. */
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 const isNonEmptyString = (value) => typeof value === 'string' && value.length > 0;
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isNumberOrNull = (value) => value === null || typeof value === 'number';
@@ -355,6 +358,16 @@ const createRecipesDriver = (client) => {
       const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
 
       expectThat(repeated.length === 0, `no repeated recipeId, but saw ${repeated.join(', ')}`, response, what);
+    },
+
+    async listIdsAreUuids() {
+      const what = 'listing recipes, each id the UUID in its file';
+      const { response, entries } = await listRecipes(what);
+      const offenders = entries
+        .filter((entry) => !UUID_V4.test(entry.recipeId))
+        .map((entry) => `${entry.filename}: ${entry.recipeId}`);
+
+      expectThat(offenders.length === 0, `lowercase v4 UUIDs, but saw ${offenders.join(', ')}`, response, what);
     },
 
     async listSearchStringsAreLowercase() {

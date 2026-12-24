@@ -32,6 +32,13 @@ const createRecipesDsl = (world, recipes) => ({
     await recipes.listHasUniqueIds();
   },
 
+  /** Every recipeId is a UUID, which an edit to the recipe does not change. */
+  async checkListedIdsArePermanent(...args) {
+    parseDslArgs(args, {});
+
+    await recipes.listIdsAreUuids();
+  },
+
   async checkSearchStringsAreLowercase(...args) {
     parseDslArgs(args, {});
 

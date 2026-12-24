@@ -1,6 +1,6 @@
 const request = require('supertest');
 
-const { app, logger } = require('./app');
+const { app, capturingServerLog } = require('./app');
 
 /**
  * The single seam between the integration suite and the service's HTTP API.
@@ -29,35 +29,9 @@ const parseBody = (rawBody) => {
   }
 };
 
-/**
- * The error-logger middleware logs every handled error as a warning or an
- * error. init.js silences the logger, so the log is captured here: a passing
- * 404 test stays quiet and a failing one can show it.
- */
-const CAPTURED_LEVELS = ['warn', 'error'];
-
-const capturingServerLog = async (send) => {
-  const serverLog = [];
-  const originals = {};
-
-  CAPTURED_LEVELS.forEach((level) => {
-    originals[level] = logger[level];
-    logger[level] = (...args) => serverLog.push(args.map((arg) => (
-      typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '));
-  });
-
-  try {
-    return { res: await send(), serverLog };
-  } finally {
-    CAPTURED_LEVELS.forEach((level) => {
-      logger[level] = originals[level];
-    });
-  }
-};
-
 const createHttpClient = () => {
   const send = async (method, path, body) => {
-    const { res, serverLog } = await capturingServerLog(() => {
+    const { result: res, serverLog } = await capturingServerLog(() => {
       const req = request(app)[method.toLowerCase()](`${BASE_PATH}${path}`)
         .set('accept', 'application/json');
 

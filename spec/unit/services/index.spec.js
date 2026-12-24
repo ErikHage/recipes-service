@@ -9,7 +9,7 @@ describe('Recipes Service', () => {
   let recipesCacheStub;
 
   const recipeId = 'some-recipe-id';
-  const recipe = { sha: recipeId, recipeName: 'some-recipe-name' };
+  const recipe = { recipeId, recipeName: 'some-recipe-name' };
 
   beforeEach(() => {
     recipesCacheStub = {
@@ -58,7 +58,7 @@ describe('Recipes Service', () => {
 
   describe('#getRecipes', () => {
     it('should return the metadata from the cache', async () => {
-      const metadata = [{ sha: recipeId }];
+      const metadata = [{ recipeId }];
       recipesCacheStub.getRecipesMetadata.returns(metadata);
 
       const result = await serviceInstance.getRecipes();
@@ -82,7 +82,7 @@ describe('Recipes Service', () => {
 
     describe('when a scale is given', () => {
       const cachedRecipe = () => ({
-        sha: recipeId,
+        recipeId,
         recipeName: 'some-recipe-name',
         yield: { kind: 'servings', value: 4 },
         ingredients: [{ quantity: { kind: 'tablespoons', value: 2 }, name: 'butter' }],

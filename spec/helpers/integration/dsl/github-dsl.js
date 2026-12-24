@@ -1,7 +1,10 @@
 const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
 const { alias, ingredients } = require('./params');
-const { aRecipe } = require('../support/github-mock');
+const { aRecipe, anEditOf } = require('../support/github-mock');
+
+/** What each flaw makes of the id in the file; `null` leaves it out. */
+const ID_FLAWS = { 'no id': null, 'malformed id': 'not-a-uuid' };
 
 /**
  * The GitHub repo the app loads from, in words. These steps arrange the world
@@ -17,6 +20,8 @@ const createGithubDsl = (world, github) => ({
    * servings; default 4) and `ingredient` blocks (see params.ingredients;
    * default: 2 cups of flour and 2 whole eggs), and `step` (the text of the
    * first step).
+   * The file gets an id of its own, unless `reusing` (a recipe alias: that
+   * file's id) or `flaw: no id | malformed id` is given.
    */
   async hasRecipe(...args) {
     const params = parseDslArgs(args, {
@@ -28,6 +33,8 @@ const createGithubDsl = (world, github) => ({
       nutrition: optional().allowedValues('some', 'no-serving-size', 'none').withDefault('some'),
       yield: optional().asNumber(),
       step: optional(),
+      reusing: optional(),
+      flaw: optional().allowedValues(...Object.keys(ID_FLAWS)),
       ingredients: ingredients(),
     });
 
@@ -36,6 +43,8 @@ const createGithubDsl = (world, github) => ({
       ...(params.named === undefined ? {} : { named: params.named }),
       keywords: params.keywords,
       nutrition: params.nutrition,
+      ...(params.reusing === undefined ? {} : { recipeId: world.recipeNamed(params.reusing).content.recipeId }),
+      ...(params.flaw === undefined ? {} : { recipeId: ID_FLAWS[params.flaw] }),
       ...(params.source === undefined ? {} : {
         source: {
           name: params.source,
@@ -46,6 +55,17 @@ const createGithubDsl = (world, github) => ({
       ...(params.step === undefined ? {} : { step: params.step }),
       ...(params.ingredients.length === 0 ? {} : { ingredients: params.ingredients }),
     })));
+  },
+
+  /** `recipe`, `keywords` (comma-separated): the file changes to have these, so its sha does too. */
+  async editRecipe(...args) {
+    const params = parseDslArgs(args, { recipe: alias(), keywords: required().multiple({ separator: ',' }) });
+    const recipe = world.recipeNamed(params.recipe);
+
+    world.replaceRecipe(params.recipe, github.servesEdited(
+      recipe,
+      anEditOf(recipe, { keywords: params.keywords }),
+    ));
   },
 
   /** `status`: what GitHub replies when the app lists the repo. */
