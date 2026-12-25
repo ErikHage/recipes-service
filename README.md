@@ -9,7 +9,7 @@ A read-only REST API for recipes. The recipes are stored as JSON files in the `j
   - When files share a `recipeId`, the first in GitHub's listing (by file name) keeps it. The others are left out, and logged as errors.
 - **Served from the cache.** The cache is filled at startup and replaced every 24 hours, so a deleted file's recipe goes too. API requests never call GitHub.
   - If the first load at startup fails, the process exits with code `69`.
-  - If a later refresh fails, the error is logged and the service keeps serving the previous cache.
+  - If a later refresh fails, the error is logged, the service keeps serving the previous cache, and it tries again every 10 minutes.
 - **Derived fields:**
   - **Display name** comes from the filename (`tomato-soup.json` → `Tomato Soup`).
   - **`filterMatchString`** is a lowercase string of the recipe name and keywords joined with `.` (e.g. `pancakes.breakfast.sweet`), for client-side search. A recipe with no keywords gets its name alone.

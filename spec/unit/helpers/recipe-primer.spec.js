@@ -3,6 +3,7 @@ const logger = require('../../../lib/helpers/logging');
 
 const SOMETHING_WENT_WRONG = new Error('Something went wrong');
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 describe('Recipe Primer', () => {
   let primerInstance;
@@ -62,13 +63,25 @@ describe('Recipe Primer', () => {
         expect(process.exit).to.not.have.been.called();
       });
 
-      it('should still prime again after 24 hours', async () => {
+      it('should try again every 10 minutes until a refresh succeeds, then after 24 hours', async () => {
         recipeCacheStub.refreshCache.rejects(SOMETHING_WENT_WRONG);
+        recipeCacheStub.refreshCache.onThirdCall().resolves();
 
         await primerInstance.prime();
-        clock.tick(ONE_DAY_MS);
+        await clock.tickAsync(TEN_MINUTES_MS - 1);
+        expect(recipeCacheStub.refreshCache).to.have.been.calledOnce();
 
+        await clock.tickAsync(1);
         expect(recipeCacheStub.refreshCache).to.have.been.calledTwice();
+
+        await clock.tickAsync(TEN_MINUTES_MS);
+        expect(recipeCacheStub.refreshCache).to.have.been.calledThrice();
+
+        await clock.tickAsync(ONE_DAY_MS - 1);
+        expect(recipeCacheStub.refreshCache).to.have.been.calledThrice();
+
+        await clock.tickAsync(1);
+        expect(recipeCacheStub.refreshCache.callCount).to.equal(4);
       });
     });
 
