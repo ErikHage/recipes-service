@@ -55,4 +55,15 @@ describe('Recipe cache refresh from GitHub (integration)', () => {
 
     await recipeCache.refresh('expect: is rejected');
   });
+
+  it('keeps the recipes it has when GitHub returns an error', async () => {
+    await github.hasRecipe('recipe: pancakes');
+    await recipeCache.refresh('expect: succeeds');
+    await github.failsToList('status: 500');
+
+    await recipeCache.refresh('expect: is rejected');
+
+    await recipes.checkRecipe('recipe: pancakes');
+    await recipes.checkListIsExactly('recipes: pancakes');
+  });
 });
