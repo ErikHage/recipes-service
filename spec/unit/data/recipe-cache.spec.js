@@ -242,5 +242,9 @@ describe('Recipe Cache', () => {
     it('should return undefined when the recipe is not cached', () => {
       expect(cacheInstance.getRecipe('missing')).to.be.undefined();
     });
+
+    it('should return undefined for a name every object has', () => {
+      expect(cacheInstance.getRecipe('constructor')).to.be.undefined();
+    });
   });
 });

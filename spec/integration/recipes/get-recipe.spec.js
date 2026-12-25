@@ -44,4 +44,11 @@ describe('GET /recipes/:recipeId (integration)', () => {
 
     await recipes.checkUnknownRecipeIsNotFound();
   });
+
+  // Every JavaScript object has these names, the recipe cache included
+  ['constructor', 'toString', '__proto__'].forEach((id) => {
+    it(`finds no recipe for the id "${id}"`, async () => {
+      await recipes.checkUnknownRecipeIsNotFound(`id: ${id}`);
+    });
+  });
 });

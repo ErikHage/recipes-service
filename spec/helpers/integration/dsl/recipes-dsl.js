@@ -100,11 +100,12 @@ const createRecipesDsl = (world, recipes) => ({
     await recipes.validateOfNonObjectIsRejectedAsBadRequest(params.body);
   },
 
-  /** Optional `scale`. Asks for an id no recipe has; nothing comes back. */
+  /** Optional `scale`, optional `id` (default: a random one). Asks for an id no recipe has; nothing comes back. */
   async checkUnknownRecipeIsNotFound(...args) {
-    const params = parseDslArgs(args, { scale: optional() });
+    const params = parseDslArgs(args, { scale: optional(), id: optional() });
+    const recipeId = params.id ?? `int-no-such-recipe-${randomBytes(3).toString('hex')}`;
 
-    await recipes.getOfUnknownIdIsNotFound(`int-no-such-recipe-${randomBytes(3).toString('hex')}`, params.scale);
+    await recipes.getOfUnknownIdIsNotFound(recipeId, params.scale);
   },
 });
 
