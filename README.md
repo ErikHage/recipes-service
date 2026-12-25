@@ -237,6 +237,8 @@ await recipes.checkRecipe('recipe: tomato-soup');
 
 They're organized like the acceptance tests below: specs in `spec/integration/`, with DSL modules, drivers and support in `spec/helpers/integration/`. Since the recipes are fixtures, drivers check exact values. After each test, `cleanup` removes the mocks and empties the app's recipe cache. `lib/` is required only by `spec/helpers/integration/support/app.js` and `init.js`.
 
+GitHub Actions runs them on every push to `master` and every pull request (`.github/workflows/integration-tests.yml`). The Docker image is built and published separately, without waiting for them.
+
 ### Acceptance tests
 
 Black-box tests that call the running service over real HTTP. They use the live recipes from GitHub, so they check shape and rules rather than specific recipes.
