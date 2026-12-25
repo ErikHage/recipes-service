@@ -1,8 +1,10 @@
 name: Docker image
 
-# Builds the image on every push and pull request, and pushes it to Docker Hub
-# from master only, as ehage/recipes-service:latest and
-# :sha-<commit>.
+# Runs the integration tests on every push and pull request. If they pass, it
+# builds the image, and pushes it to Docker Hub from master only, as
+# ehage/recipes-service:latest and :sha-<commit>.
+#
+# The tests mock GitHub, so they need no token.
 #
 # Repository secrets:
 #   DOCKERHUB_TOKEN  Docker Hub access token for ehage, Read & Write.
@@ -24,7 +26,24 @@ env:
   IMAGE: ehage/recipes-service
 
 jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same major version as the Dockerfile
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run test:integration
+
   image:
+    needs: integration-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
