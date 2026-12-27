@@ -18,7 +18,7 @@ const createRecipesDsl = (world, recipes) => ({
     world.nameRecipe(params.recipe, await recipes.findListed(params.named));
   },
 
-  /** Every listed entry has a recipeId, filename, recipeName and filterMatchString. */
+  /** Every listed entry has a recipeId, filename, recipeName, filterMatchString, keywords and ingredientNames. */
   async checkEveryListedRecipeIsSummarised(...args) {
     parseDslArgs(args, {});
 
@@ -71,6 +71,13 @@ const createRecipesDsl = (world, recipes) => ({
     parseDslArgs(args, {});
 
     await recipes.listSearchStringsMatchRecipes();
+  },
+
+  /** Every listed entry has its recipe's own keywords, and each of its ingredient names once. */
+  async checkKeywordsAndIngredientsMatchTheirRecipes(...args) {
+    parseDslArgs(args, {});
+
+    await recipes.listKeywordsAndIngredientsMatchRecipes();
   },
 
   /** `recipe`. At scale 1 it comes back exactly as it does with no scale. */

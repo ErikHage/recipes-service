@@ -21,6 +21,7 @@ const { status } = require('../support/status-codes');
  */
 
 const SUMMARY_FIELDS = ['recipeId', 'filename', 'recipeName', 'filterMatchString'];
+const SUMMARY_LISTS = ['keywords', 'ingredientNames'];
 const NUTRITION_FIELDS = ['calories', 'fats', 'carbohydrates', 'sugars', 'protein'];
 
 /** A lowercase v4 UUID -- the id my-recipes' STANDARDS.md asks each file to have. */
@@ -36,10 +37,20 @@ const expectedFilterMatchString = (recipe) => [
   ...(recipe.keywords || []),
 ].join('.').toLowerCase();
 
+/** Each ingredient's name once, in the recipe's order -- the rule the README states. */
+const expectedIngredientNames = (recipe) => recipe.ingredients
+  .map(({ name }) => name)
+  .filter((name, i, names) => names.indexOf(name) === i);
+
 /** Returns what is wrong with a summary entry, in words; empty when nothing is. */
-const summaryProblems = (entry) => SUMMARY_FIELDS
-  .filter((field) => !isNonEmptyString(entry[field]))
-  .map((field) => `${field} is not a non-empty string`);
+const summaryProblems = (entry) => [
+  ...SUMMARY_FIELDS
+    .filter((field) => !isNonEmptyString(entry[field]))
+    .map((field) => `${field} is not a non-empty string`),
+  ...SUMMARY_LISTS
+    .filter((field) => !(Array.isArray(entry[field]) && entry[field].every(isNonEmptyString)))
+    .map((field) => `${field} is not an array of non-empty strings`),
+];
 
 /** Returns what is wrong with a full recipe, in words; empty when nothing is. */
 const recipeProblems = (recipe) => {
@@ -345,7 +356,7 @@ const createRecipesDriver = (client) => {
 
       expectThat(
         problems.length === 0,
-        `every entry to have ${SUMMARY_FIELDS.join(', ')}; problems:\n    ${problems.join('\n    ')}`,
+        `every entry to have ${[...SUMMARY_FIELDS, ...SUMMARY_LISTS].join(', ')}; problems:\n    ${problems.join('\n    ')}`,
         response,
         what,
       );
@@ -452,6 +463,30 @@ const createRecipesDriver = (client) => {
       expectThat(
         mismatches.length === 0,
         `filterMatchStrings built from each recipe's name and keywords; mismatches:\n    ${mismatches.join('\n    ')}`,
+        response,
+        what,
+      );
+    },
+
+    /** Fetches every listed recipe; its keywords and ingredient names are the ones listed. */
+    async listKeywordsAndIngredientsMatchRecipes() {
+      const what = 'the keywords and ingredient names of every listed recipe';
+      const { response, entries } = await listRecipes(what);
+      const mismatches = [];
+
+      for (const summary of entries) {
+        const { recipe } = await getRecipe(summary.recipeId, `${what}: fetching ${summary.filename}`);
+        const expected = JSON.stringify([recipe.keywords ?? [], expectedIngredientNames(recipe)]);
+        const listed = JSON.stringify([summary.keywords, summary.ingredientNames]);
+
+        if (listed !== expected) {
+          mismatches.push(`${summary.filename}: expected ${expected}, listed ${listed}`);
+        }
+      }
+
+      expectThat(
+        mismatches.length === 0,
+        `each recipe's own keywords and ingredient names; mismatches:\n    ${mismatches.join('\n    ')}`,
         response,
         what,
       );

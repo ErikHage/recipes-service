@@ -14,6 +14,8 @@ describe('Recipes Serializer', () => {
           filename,
           name: recipeName,
           filterMatchString,
+          keywords: ['some-keyword'],
+          ingredientNames: ['some-ingredient-name'],
         }];
 
         const result = recipesSerializer.getRecipes.toResponse(recipes);
@@ -23,6 +25,8 @@ describe('Recipes Serializer', () => {
           filename,
           recipeName,
           filterMatchString,
+          keywords: ['some-keyword'],
+          ingredientNames: ['some-ingredient-name'],
         }]);
       });
 

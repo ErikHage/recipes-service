@@ -38,6 +38,8 @@ const expectedSummary = (recipe) => ({
   filename: recipe.filename,
   recipeName: nameFromFilename(recipe.filename),
   filterMatchString: filterMatchString(recipe.content),
+  keywords: recipe.content.keywords ?? [],
+  ingredientNames: recipe.content.ingredients.map(({ name }) => name),
 });
 
 /** A nutrition block with no serving size gets an empty one. */
@@ -58,6 +60,8 @@ const asText = (summary) => JSON.stringify({
   filename: summary.filename,
   recipeName: summary.recipeName,
   filterMatchString: summary.filterMatchString,
+  keywords: summary.keywords,
+  ingredientNames: summary.ingredientNames,
 });
 
 /** `/recipes/<id>`, with `?scale=` when a scale is given. */

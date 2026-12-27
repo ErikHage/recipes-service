@@ -14,4 +14,18 @@ describe('GET /recipes (integration)', () => {
 
     await recipes.checkListIsExactly('recipes: pancakes, tomato-soup');
   });
+
+  it('lists the keywords and ingredient names a recipe has after an edit', async () => {
+    await github.hasRecipe(
+      'recipe: garlic-bread',
+      'keywords: bread',
+      'ingredient: Garlic', 'amount: 2', 'unit: cloves',
+      'ingredient: Unsalted Butter', 'amount: 4', 'unit: tablespoons',
+    );
+    await recipeCache.refresh('expect: succeeds');
+    await github.editRecipe('recipe: garlic-bread', 'keywords: bread, side');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkListIsExactly('recipes: garlic-bread');
+  });
 });

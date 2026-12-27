@@ -25,6 +25,10 @@ describe('GET /recipes (acceptance)', () => {
     await recipes.checkSearchStringsMatchTheirRecipes();
   });
 
+  it('lists the keywords and ingredient names of each recipe', async () => {
+    await recipes.checkKeywordsAndIngredientsMatchTheirRecipes();
+  });
+
   it('can be called from any origin', async () => {
     await recipes.checkListAllowsAnyOrigin('origin: https://example.test');
   });

@@ -13,6 +13,7 @@ A read-only REST API for recipes. The recipes are stored as JSON files in the `j
 - **Derived fields:**
   - **Display name** comes from the filename (`tomato-soup.json` → `Tomato Soup`).
   - **`filterMatchString`** is a lowercase string of the recipe name and keywords joined with `.` (e.g. `pancakes.breakfast.sweet`), for client-side search. A recipe with no keywords gets its name alone.
+  - **`ingredientNames`** has the name of each ingredient once, in the recipe's order, even when the recipe lists it twice.
 - **CORS** is allowed from any origin.
 
 ## API
@@ -39,7 +40,9 @@ curl http://localhost:3000/api/recipes-service/recipes
     "recipeId": "3f2b8c1e-9d4a-4b6e-8f1a-2c3d4e5f6a7b",
     "filename": "pancakes.json",
     "recipeName": "Pancakes",
-    "filterMatchString": "pancakes.breakfast.sweet"
+    "filterMatchString": "pancakes.breakfast.sweet",
+    "keywords": ["breakfast", "sweet"],
+    "ingredientNames": ["flour"]
   }
 ]
 ```

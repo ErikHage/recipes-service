@@ -199,7 +199,7 @@ describe('Recipe Cache', () => {
 
   describe('#getRecipesMetadata', () => {
     it('should return only the metadata fields of each cached recipe', async () => {
-      serve([pancakesMetadata, pancakes]);
+      serve([pancakesMetadata, { ...pancakes, ingredients: [{ name: 'Milk' }, { name: 'Eggs' }] }]);
       await cacheInstance.refreshCache();
 
       expect(cacheInstance.getRecipesMetadata()).to.deep.equal([{
@@ -207,7 +207,26 @@ describe('Recipe Cache', () => {
         filename: 'pancakes.json',
         name: 'Pancakes',
         filterMatchString: 'fluffy.pancakes.breakfast.sweet',
+        keywords: ['Breakfast', 'sweet'],
+        ingredientNames: ['Milk', 'Eggs'],
       }]);
+    });
+
+    it('should name an ingredient once when the recipe lists it twice', async () => {
+      const ingredients = [{ name: 'Water', notes: 'cold' }, { name: 'Eggs' }, { name: 'Water', notes: 'hot' }];
+      serve([pancakesMetadata, { ...pancakes, ingredients }]);
+      await cacheInstance.refreshCache();
+
+      expect(cacheInstance.getRecipesMetadata()[0].ingredientNames).to.deep.equal(['Water', 'Eggs']);
+    });
+
+    it('should give empty lists for a recipe with no keywords or ingredients', async () => {
+      serve([pancakesMetadata, { ...pancakes, keywords: undefined }]);
+      await cacheInstance.refreshCache();
+
+      const [{ keywords, ingredientNames }] = cacheInstance.getRecipesMetadata();
+      expect(keywords).to.deep.equal([]);
+      expect(ingredientNames).to.deep.equal([]);
     });
 
     it('should return an empty array when nothing is cached', () => {
