@@ -1,4 +1,4 @@
-const { group, required } = require('@feral-auth/ts-simple-dsl');
+const { group, optional, required } = require('@feral-auth/ts-simple-dsl');
 
 /**
  * Parameter declarations shared across the DSL modules, so every module asks
@@ -43,9 +43,18 @@ const ingredients = () => group({
   unit: required(),
 }).identifiedBy('ingredient');
 
+/** The same, as a recipe file has them: each can also have `notes`. */
+const ingredientsWithNotes = () => group({
+  ingredient: required(),
+  amount: amount(),
+  unit: required(),
+  notes: optional(),
+}).identifiedBy('ingredient');
+
 module.exports = {
   alias,
   outcome,
   amount,
   ingredients,
+  ingredientsWithNotes,
 };

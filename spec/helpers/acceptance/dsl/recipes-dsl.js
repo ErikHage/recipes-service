@@ -18,7 +18,10 @@ const createRecipesDsl = (world, recipes) => ({
     world.nameRecipe(params.recipe, await recipes.findListed(params.named));
   },
 
-  /** Every listed entry has a recipeId, filename, recipeName, filterMatchString, keywords and ingredientNames. */
+  /**
+   * Every listed entry has a recipeId, filename, recipeName, filterMatchString, keywords,
+   * ingredientNames and optionalIngredientNames.
+   */
   async checkEveryListedRecipeIsSummarised(...args) {
     parseDslArgs(args, {});
 

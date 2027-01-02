@@ -245,6 +245,7 @@ describe('Recipe Cache', () => {
         filterMatchString: 'fluffy.pancakes.breakfast.sweet',
         keywords: ['Breakfast', 'sweet'],
         ingredientNames: ['Milk', 'Eggs'],
+        optionalIngredientNames: [],
       }]);
     });
 
@@ -256,13 +257,38 @@ describe('Recipe Cache', () => {
       expect(cacheInstance.getRecipesMetadata()[0].ingredientNames).to.deep.equal(['Water', 'Eggs']);
     });
 
+    ['optional', 'diced, optional', 'divided (optional)', 'Optional'].forEach((notes) => {
+      it(`should call an ingredient optional when its notes are "${notes}"`, async () => {
+        const ingredients = [{ name: 'Eggs', notes: 'beaten' }, { name: 'Nuts', notes }, { name: 'Milk' }];
+        serve([pancakesMetadata, { ...pancakes, ingredients }]);
+        await cacheInstance.refreshCache();
+
+        const [{ ingredientNames, optionalIngredientNames }] = cacheInstance.getRecipesMetadata();
+        expect(ingredientNames).to.deep.equal(['Eggs', 'Nuts', 'Milk']);
+        expect(optionalIngredientNames).to.deep.equal(['Nuts']);
+      });
+    });
+
+    it('should not call an ingredient optional when another line needs it', async () => {
+      const ingredients = [
+        { name: 'Sugar', notes: 'optional' }, { name: 'Nuts', notes: 'optional' },
+        { name: 'Sugar', notes: '' }, { name: 'Nuts', notes: 'chopped, optional' },
+      ];
+      serve([pancakesMetadata, { ...pancakes, ingredients }]);
+      await cacheInstance.refreshCache();
+
+      expect(cacheInstance.getRecipesMetadata()[0].optionalIngredientNames).to.deep.equal(['Nuts']);
+    });
+
     it('should give empty lists for a recipe with no keywords or ingredients', async () => {
       serve([pancakesMetadata, { ...pancakes, keywords: undefined }]);
       await cacheInstance.refreshCache();
 
-      const [{ keywords, ingredientNames }] = cacheInstance.getRecipesMetadata();
+      const [summary] = cacheInstance.getRecipesMetadata();
+      const { keywords, ingredientNames, optionalIngredientNames } = summary;
       expect(keywords).to.deep.equal([]);
       expect(ingredientNames).to.deep.equal([]);
+      expect(optionalIngredientNames).to.deep.equal([]);
     });
 
     it('should return an empty array when nothing is cached', () => {

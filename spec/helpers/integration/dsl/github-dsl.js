@@ -1,6 +1,6 @@
 const { optional, parseDslArgs, required } = require('@feral-auth/ts-simple-dsl');
 
-const { alias, ingredients } = require('./params');
+const { alias, ingredientsWithNotes } = require('./params');
 const { aRecipe, anEditOf } = require('../support/github-mock');
 
 /** What each flaw makes of the id in the file; `null` leaves it out. */
@@ -17,7 +17,7 @@ const createGithubDsl = (world, github) => ({
    * title-cased), `keywords` (comma-separated),
    * `source` (who or what it is from) and `source url`,
    * `nutrition: some | no-serving-size | none`, `yield` (the number of
-   * servings; default 4) and `ingredient` blocks (see params.ingredients;
+   * servings; default 4) and `ingredient` blocks (see params.ingredientsWithNotes;
    * default: 2 cups of flour and 2 whole eggs), and `step` (the text of the
    * first step).
    * The file gets an id of its own, unless `reusing` (a recipe alias: that
@@ -35,7 +35,7 @@ const createGithubDsl = (world, github) => ({
       step: optional(),
       reusing: optional(),
       flaw: optional().allowedValues(...Object.keys(ID_FLAWS)),
-      ingredients: ingredients(),
+      ingredients: ingredientsWithNotes(),
     });
 
     world.nameRecipe(params.recipe, github.serves(aRecipe({

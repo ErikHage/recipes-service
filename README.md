@@ -15,6 +15,7 @@ A read-only REST API for recipes. The recipes are stored as JSON files in the `j
   - **Display name** comes from the filename (`tomato-soup.json` → `Tomato Soup`).
   - **`filterMatchString`** is a lowercase string of the recipe name and keywords joined with `.` (e.g. `pancakes.breakfast.sweet`), for client-side search. A recipe with no keywords gets its name alone.
   - **`ingredientNames`** has the name of each ingredient once, in the recipe's order, even when the recipe lists it twice.
+  - **`optionalIngredientNames`** has those of them whose notes say "optional" (e.g. `diced, optional`). An ingredient listed twice is there only if both say so.
 - **CORS** is allowed from any origin.
 
 ## API
@@ -43,7 +44,8 @@ curl http://localhost:3000/api/recipes-service/recipes
     "recipeName": "Pancakes",
     "filterMatchString": "pancakes.breakfast.sweet",
     "keywords": ["breakfast", "sweet"],
-    "ingredientNames": ["flour"]
+    "ingredientNames": ["flour", "walnuts"],
+    "optionalIngredientNames": ["walnuts"]
   }
 ]
 ```
@@ -183,9 +185,9 @@ The service reads environment variables, either from the environment or from a `
 |--------------------|----------|---------|-------------|
 | `GITHUB_API_TOKEN` | Yes      | —       | GitHub token with read access to the recipes repo's contents. If it's missing, the service logs an error and exits at startup. |
 | `PORT`             | No       | `3000`  | The port the server listens on. |
+| `SAVED_RECIPES_PATH` | No     | `./data/recipes.json` | The file that holds the saved copy of the recipes. |
 | `LOG_LEVEL`        | No       | `debug` | The lowest level that is logged: `error`, `warn`, `info`, `verbose`, `debug` or `silly`. The Docker image sets `warn`, so production logs only warnings and errors. Any other value stops the service at startup. |
 
-| `SAVED_RECIPES_PATH` | No     | `./data/recipes.json` | The file that holds the saved copy of the recipes. |
 Example `.env`:
 
 ```sh
@@ -215,9 +217,9 @@ docker build -t recipes-service .
 docker run -p 3000:3000 -e GITHUB_API_TOKEN=<your-github-token> -v recipes-data:/srv/package/data recipes-service
 ```
 
-## Development
-
 The volume keeps the saved copy of the recipes when the container is replaced. Without it, a new container can't start while GitHub is down.
+
+## Development
 
 | Script                     | Description |
 |----------------------------|-------------|

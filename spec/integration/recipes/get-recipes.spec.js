@@ -15,6 +15,17 @@ describe('GET /recipes (integration)', () => {
     await recipes.checkListIsExactly('recipes: pancakes, tomato-soup');
   });
 
+  it('lists which ingredients are optional', async () => {
+    await github.hasRecipe(
+      'recipe: brownies',
+      'ingredient: Cocoa', 'amount: 1', 'unit: cups',
+      'ingredient: Walnuts', 'amount: 0.5', 'unit: cups', 'notes: chopped, optional',
+    );
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipes.checkListIsExactly('recipes: brownies');
+  });
+
   it('lists the keywords and ingredient names a recipe has after an edit', async () => {
     await github.hasRecipe(
       'recipe: garlic-bread',

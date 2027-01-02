@@ -21,7 +21,7 @@ const { status } = require('../support/status-codes');
  */
 
 const SUMMARY_FIELDS = ['recipeId', 'filename', 'recipeName', 'filterMatchString'];
-const SUMMARY_LISTS = ['keywords', 'ingredientNames'];
+const SUMMARY_LISTS = ['keywords', 'ingredientNames', 'optionalIngredientNames'];
 const NUTRITION_FIELDS = ['calories', 'fats', 'carbohydrates', 'sugars', 'protein'];
 
 /** A lowercase v4 UUID -- the id my-recipes' STANDARDS.md asks each file to have. */
@@ -476,8 +476,14 @@ const createRecipesDriver = (client) => {
 
       for (const summary of entries) {
         const { recipe } = await getRecipe(summary.recipeId, `${what}: fetching ${summary.filename}`);
-        const expected = JSON.stringify([recipe.keywords ?? [], expectedIngredientNames(recipe)]);
-        const listed = JSON.stringify([summary.keywords, summary.ingredientNames]);
+        const names = expectedIngredientNames(recipe);
+        const optionalNames = names.filter((name) => recipe.ingredients
+          .filter((ingredient) => ingredient.name === name)
+          .every(({ notes }) => (notes ?? '').toLowerCase().includes('optional')));
+        const expected = JSON.stringify([recipe.keywords ?? [], names, optionalNames]);
+        const listed = JSON.stringify([
+          summary.keywords, summary.ingredientNames, summary.optionalIngredientNames,
+        ]);
 
         if (listed !== expected) {
           mismatches.push(`${summary.filename}: expected ${expected}, listed ${listed}`);

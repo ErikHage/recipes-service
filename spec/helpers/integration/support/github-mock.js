@@ -38,7 +38,7 @@ const titleCase = (alias) => alias
  * `named` is the recipeName inside the file (default: the alias, title-cased);
  * `nutrition: 'no-serving-size'` leaves the serving size out of the nutrition
  * block, and `nutrition: 'none'` leaves the whole block out. `servings` is the
- * yield. `ingredients` is a list of `{ ingredient, amount, unit }`, written
+ * yield. `ingredients` is a list of `{ ingredient, amount, unit, notes }`, written
  * into the file as `{ quantity: { kind: unit, value: amount }, name: ingredient }`.
  * `source` is `{ name, url }`, left out by default.
  * `step` is the text of the first step.
@@ -63,9 +63,12 @@ const aRecipe = ({
         { quantity: { kind: 'cups', value: 2 }, name: 'flour', notes: 'sifted' },
         { quantity: { kind: 'whole', value: 2 }, name: 'eggs' },
       ]
-      : ingredients.map(({ ingredient, amount, unit }) => ({
+      : ingredients.map(({
+        ingredient, amount, unit, notes,
+      }) => ({
         quantity: { kind: unit, value: amount },
         name: ingredient,
+        ...(notes === undefined ? {} : { notes }),
       })),
     steps: [
       { id: 1, text: step },
