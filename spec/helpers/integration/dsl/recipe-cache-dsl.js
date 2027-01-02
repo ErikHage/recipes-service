@@ -27,6 +27,16 @@ const createRecipeCacheDsl = (world, recipeCache) => ({
     }
     return recipeCache.refreshSucceeds();
   },
+
+  /**
+   * `finding: saved recipes | nothing saved`. The service starts again, and
+   * GitHub has not answered yet, so all it can know is what it saved.
+   */
+  async restartWithoutGithub(...args) {
+    const params = parseDslArgs(args, { finding: outcome('saved recipes', 'nothing saved') });
+
+    return recipeCache.restartFinds(params.finding === 'saved recipes');
+  },
 });
 
 module.exports = {

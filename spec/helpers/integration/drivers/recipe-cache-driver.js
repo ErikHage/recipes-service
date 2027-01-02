@@ -32,6 +32,16 @@ const createRecipeCacheDriver = (recipeCache) => ({
     );
   },
 
+  /** The service starts again, and has recipes, or none, before it asks GitHub. */
+  async restartFinds(hasRecipes) {
+    const actual = await recipeCache.restart();
+
+    expectTrue(
+      actual === hasRecipes,
+      `restarting the service\n  expected: ${hasRecipes ? 'a' : 'no'} saved copy of the recipes\n  actual:   ${actual ? 'a' : 'no'} saved copy`,
+    );
+  },
+
   /** The refresh rejects, passing on the status GitHub replied with. */
   async refreshIsRejectedWithStatus(status) {
     const { error } = await recipeCache.refresh();

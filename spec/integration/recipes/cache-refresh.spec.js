@@ -66,4 +66,30 @@ describe('Recipe cache refresh from GitHub (integration)', () => {
     await recipes.checkRecipe('recipe: pancakes');
     await recipes.checkListIsExactly('recipes: pancakes');
   });
+
+  it('serves the recipes it saved when it starts again without GitHub', async () => {
+    await github.hasRecipe('recipe: pancakes', 'keywords: breakfast');
+    await github.hasRecipe('recipe: tomato-soup');
+    await recipeCache.refresh('expect: succeeds');
+
+    await recipeCache.restartWithoutGithub('finding: saved recipes');
+
+    await recipes.checkRecipe('recipe: pancakes');
+    await recipes.checkListIsExactly('recipes: pancakes, tomato-soup');
+  });
+
+  it('keeps its saved recipes when a refresh fails', async () => {
+    await github.hasRecipe('recipe: pancakes');
+    await recipeCache.refresh('expect: succeeds');
+    await github.failsToList('status: 500');
+    await recipeCache.refresh('expect: is rejected');
+
+    await recipeCache.restartWithoutGithub('finding: saved recipes');
+
+    await recipes.checkListIsExactly('recipes: pancakes');
+  });
+
+  it('has nothing to serve when it never loaded any', async () => {
+    await recipeCache.restartWithoutGithub('finding: nothing saved');
+  });
 });

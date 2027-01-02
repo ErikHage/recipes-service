@@ -8,7 +8,8 @@ A read-only REST API for recipes. The recipes are stored as JSON files in the `j
   - A file whose `recipeId` is missing or not a lowercase v4 UUID is left out, and logged as an error.
   - When files share a `recipeId`, the first in GitHub's listing (by file name) keeps it. The others are left out, and logged as errors.
 - **Served from the cache.** The cache is filled at startup and replaced every 24 hours, so a deleted file's recipe goes too. API requests never call GitHub.
-  - If the first load at startup fails, the process exits with code `69`.
+  - Each load that works is also saved to a file. At startup the service serves that copy until GitHub's recipes are loaded, so it can start while GitHub is down.
+  - If the first load at startup fails and there is no saved copy, the process exits with code `69`.
   - If a later refresh fails, the error is logged, the service keeps serving the previous cache, and it tries again every 10 minutes.
 - **Derived fields:**
   - **Display name** comes from the filename (`tomato-soup.json` → `Tomato Soup`).
@@ -184,6 +185,7 @@ The service reads environment variables, either from the environment or from a `
 | `PORT`             | No       | `3000`  | The port the server listens on. |
 | `LOG_LEVEL`        | No       | `debug` | The lowest level that is logged: `error`, `warn`, `info`, `verbose`, `debug` or `silly`. The Docker image sets `warn`, so production logs only warnings and errors. Any other value stops the service at startup. |
 
+| `SAVED_RECIPES_PATH` | No     | `./data/recipes.json` | The file that holds the saved copy of the recipes. |
 Example `.env`:
 
 ```sh
@@ -210,10 +212,12 @@ With Docker:
 
 ```sh
 docker build -t recipes-service .
-docker run -p 3000:3000 -e GITHUB_API_TOKEN=<your-github-token> recipes-service
+docker run -p 3000:3000 -e GITHUB_API_TOKEN=<your-github-token> -v recipes-data:/srv/package/data recipes-service
 ```
 
 ## Development
+
+The volume keeps the saved copy of the recipes when the container is replaced. Without it, a new container can't start while GitHub is down.
 
 | Script                     | Description |
 |----------------------------|-------------|
@@ -238,7 +242,7 @@ await recipeCache.refresh('expect: succeeds');
 await recipes.checkRecipe('recipe: tomato-soup');
 ```
 
-They're organized like the acceptance tests below: specs in `spec/integration/`, with DSL modules, drivers and support in `spec/helpers/integration/`. Since the recipes are fixtures, drivers check exact values. After each test, `cleanup` removes the mocks and empties the app's recipe cache. `lib/` is required only by `spec/helpers/integration/support/app.js` and `init.js`.
+They're organized like the acceptance tests below: specs in `spec/integration/`, with DSL modules, drivers and support in `spec/helpers/integration/`. Since the recipes are fixtures, drivers check exact values. After each test, `cleanup` removes the mocks, empties the app's recipe cache and deletes its saved copy, which is in the system's temporary directory. `lib/` is required only by `spec/helpers/integration/support/app.js` and `init.js`.
 
 GitHub Actions runs them on every push to `master` and every pull request (`.github/workflows/docker-image.yml`). The Docker image is built and published only if they pass.
 

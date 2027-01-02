@@ -34,8 +34,10 @@ RUN mkdir -p /srv/package \
 
 WORKDIR ${HOME}
 
-RUN mkdir -p ${HOME}/logs \
-  && chown -R ${NODE}:${NODE} ${HOME}/logs
+# data holds the saved copy of the recipes. Mount a volume there, or a new
+# container starts without one
+RUN mkdir -p ${HOME}/logs ${HOME}/data \
+  && chown -R ${NODE}:${NODE} ${HOME}/logs ${HOME}/data
 
 COPY --from=buildStage ${HOME}/node_modules ${HOME}/node_modules
 COPY ./package.json ${HOME}/

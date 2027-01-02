@@ -12,7 +12,7 @@ const onListening = (server, recipePrimer) => async () => {
 
   logger.info(`Listening on ${bind}`);
 
-  await recipePrimer.prime(true);
+  await recipePrimer.start();
 };
 
 const onError = (port) => (error) => {

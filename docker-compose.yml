@@ -7,4 +7,9 @@ services:
 #      - GITHUB_API_TOKEN=some-token
     ports:
       - "33456:3000"
+    volumes:
+      - recipes-data:/srv/package/data
     container_name: recipes-service
+
+volumes:
+  recipes-data:

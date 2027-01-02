@@ -1,3 +1,5 @@
+const os = require('os');
+const path = require('path');
 const nock = require('nock');
 
 /**
@@ -10,6 +12,8 @@ const nock = require('nock');
 
 // must be set before lib/ is loaded; dotenv will not override it with the real token
 process.env.GITHUB_API_TOKEN = 'test-token';
+// one for each run, and never the copy a real service saved
+process.env.SAVED_RECIPES_PATH = path.join(os.tmpdir(), `recipes-service-int-${process.pid}`, 'recipes.json');
 
 // the app logger writes to the console and to ./logs. Silence it for tests
 const logger = require('../../../lib/helpers/logging');

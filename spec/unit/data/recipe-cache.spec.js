@@ -7,6 +7,7 @@ const ERROR_WAS_EXPECTED = new Error('An error was expected but was not thrown')
 describe('Recipe Cache', () => {
   let cacheInstance;
   let datasourceStub;
+  let savedRecipesStub;
 
   const buildMetadata = (i) => ({
     name: `Recipe ${i}`,
@@ -32,10 +33,11 @@ describe('Recipe Cache', () => {
       getRecipes: sinon.stub(),
       getRecipe: sinon.stub(),
     };
+    savedRecipesStub = { save: sinon.stub().resolves(), load: sinon.stub().resolves([]) };
     sinon.stub(logger, 'info');
     sinon.stub(logger, 'error');
 
-    cacheInstance = new RecipeCache(datasourceStub);
+    cacheInstance = new RecipeCache(datasourceStub, savedRecipesStub);
   });
 
   afterEach(() => {
@@ -68,6 +70,16 @@ describe('Recipe Cache', () => {
           },
         });
       });
+    });
+
+    it('should save the files as GitHub served them', async () => {
+      serve([pancakesMetadata, pancakes]);
+
+      await cacheInstance.refreshCache();
+
+      expect(savedRecipesStub.save).to.have.been.calledOnceWithExactly(
+        [{ metadata: pancakesMetadata, recipe: pancakes }],
+      );
     });
 
     describe('when there are more than 10 recipes', () => {
@@ -156,6 +168,7 @@ describe('Recipe Cache', () => {
           expect(logger.error).to.have.been.calledWith('Error refreshing cache');
           expect(logger.error).to.have.been.calledWith(SOMETHING_WENT_WRONG);
           expect(cacheInstance.cache).to.deep.equal({});
+          expect(savedRecipesStub.save).to.not.have.been.called();
           return;
         }
         throw ERROR_WAS_EXPECTED;
@@ -174,10 +187,33 @@ describe('Recipe Cache', () => {
         } catch (err) {
           expect(err).to.equal(SOMETHING_WENT_WRONG);
           expect(Object.keys(cacheInstance.cache)).to.deep.equal([pancakesId]);
+          expect(savedRecipesStub.save).to.have.been.calledOnce();
           return;
         }
         throw ERROR_WAS_EXPECTED;
       });
+    });
+  });
+
+  describe('#loadSavedCopy', () => {
+    it('should cache the saved recipes, as a refresh would, and say there are some', async () => {
+      savedRecipesStub.load.resolves([{ metadata: pancakesMetadata, recipe: pancakes }]);
+
+      expect(await cacheInstance.loadSavedCopy()).to.be.true();
+
+      expect(cacheInstance.cache).to.deep.equal({
+        [pancakesId]: {
+          ...pancakesMetadata,
+          ...pancakes,
+          filterMatchString: 'fluffy.pancakes.breakfast.sweet',
+        },
+      });
+      expect(datasourceStub.getRecipes).to.not.have.been.called();
+    });
+
+    it('should say there are none when nothing is saved', async () => {
+      expect(await cacheInstance.loadSavedCopy()).to.be.false();
+      expect(cacheInstance.cache).to.deep.equal({});
     });
   });
 

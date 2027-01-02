@@ -8,6 +8,9 @@
  *
  * init.js sets the environment the app needs before this file is first loaded.
  */
+const { rmSync } = require('fs');
+const path = require('path');
+
 const app = require('../../../../lib/app');
 const dependencies = require('../../../../lib/dependencies');
 const logger = require('../../../../lib/helpers/logging');
@@ -60,12 +63,23 @@ const createRecipeCacheClient = ({ beforeRefresh = () => {} } = {}) => ({
   },
 
   /**
-   * Empties the cache. Without this, a test that never refreshes would still
+   * What a new process does before it asks GitHub: starts with an empty cache,
+   * and loads the saved copy. Resolves to whether that had any recipes.
+   */
+  async restart() {
+    dependencies.recipeCache.cache = {};
+
+    return dependencies.recipeCache.loadSavedCopy();
+  },
+
+  /**
+   * Empties the cache, and deletes its saved copy. Without this, a test that never refreshes would still
    * see the last test's recipes. There is no
    * public way to clear it, so this reaches into the field.
    */
   reset() {
     dependencies.recipeCache.cache = {};
+    rmSync(path.dirname(process.env.SAVED_RECIPES_PATH), { recursive: true, force: true });
   },
 });
 

@@ -14,6 +14,7 @@ describe('Recipe Primer', () => {
     clock = sinon.useFakeTimers();
     recipeCacheStub = {
       refreshCache: sinon.stub(),
+      loadSavedCopy: sinon.stub(),
     };
     sinon.stub(logger, 'info');
     sinon.stub(logger, 'error');
@@ -25,6 +26,38 @@ describe('Recipe Primer', () => {
   afterEach(() => {
     clock.restore();
     sinon.restore();
+  });
+
+  describe('#start', () => {
+    it('should load the saved copy before it asks GitHub', async () => {
+      recipeCacheStub.loadSavedCopy.resolves(true);
+      recipeCacheStub.refreshCache.resolves();
+
+      await primerInstance.start();
+
+      expect(recipeCacheStub.loadSavedCopy).to.have.been.calledBefore(recipeCacheStub.refreshCache);
+      expect(recipeCacheStub.refreshCache).to.have.been.calledOnce();
+    });
+
+    it('should keep running on the saved copy when GitHub fails, and try again in 10 minutes', async () => {
+      recipeCacheStub.loadSavedCopy.resolves(true);
+      recipeCacheStub.refreshCache.rejects(SOMETHING_WENT_WRONG);
+
+      await primerInstance.start();
+      await clock.tickAsync(TEN_MINUTES_MS);
+
+      expect(process.exit).to.not.have.been.called();
+      expect(recipeCacheStub.refreshCache).to.have.been.calledTwice();
+    });
+
+    it('should exit with code 69 when GitHub fails and there is no saved copy', async () => {
+      recipeCacheStub.loadSavedCopy.resolves(false);
+      recipeCacheStub.refreshCache.rejects(SOMETHING_WENT_WRONG);
+
+      await primerInstance.start();
+
+      expect(process.exit).to.have.been.calledWith(69);
+    });
   });
 
   describe('#prime', () => {
